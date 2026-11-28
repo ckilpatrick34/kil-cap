@@ -71,6 +71,7 @@ function saveU(u) {
 }
 
 // ---------- sizing (mirrors sports/segments.size and budget.allocate) ----------
+const capFor = (p, max) => Math.min(max, (S?.league_max || { NFL: 5 })[p.league] ?? max);
 function size(fair, price, bank, maxT, mult = 1) {
   const c = price + fee(price),
     f = c < 1 ? Math.max(0, (fair - c) / (1 - c)) : 0;
@@ -105,7 +106,7 @@ function plan() {
     .map(reprice)
     .map((p) => ({
       ...p,
-      full: size(p.fair, p.price, u.bankroll, u.max, p.segment_mult ?? 1),
+      full: size(p.fair, p.price, u.bankroll, capFor(p, u.max), p.segment_mult ?? 1),
     }))
     .sort(
       (a, b) =>
@@ -118,7 +119,7 @@ function plan() {
         p.fair,
         p.price,
         u.bankroll,
-        Math.min(u.max, left),
+        Math.min(capFor(p, u.max), left),
         p.segment_mult ?? 1,
       ),
       take = sz.count >= 1 && p.edge > 0 && !(F.win && p.fair < WIN_MIN);
@@ -1331,7 +1332,7 @@ function renderPlan() {
         .join("")}</tbody></table></div>`
         : `<p class="empty">${room < 1 ? "Your budget is fully used by open bets." : "No bet clears the bar right now."}</p>`
     }
-    <p class="small muted pad">One bet per game, at most ${usd(u.max, 2)} each and ${usd(u.budget, 0)} riding at once. Likely winners (55%+) fill first. Everything else stays watch-only. Your numbers are saved in this browser only.</p>`;
+    <p class="small muted pad">One bet per game, at most ${usd(u.max, 2)} each (${usd(capFor({ league: "NFL" }, u.max), 2)} on NFL) and ${usd(u.budget, 0)} riding at once. Likely winners (55%+) fill first. Everything else stays watch-only. Your numbers are saved in this browser only.</p>`;
 }
 $("#slatePlan").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-t]");
