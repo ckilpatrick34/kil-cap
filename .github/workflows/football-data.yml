@@ -1,0 +1,28 @@
+# One-off research data pull for the football-edge research. Runs only on the claude/ research branch,
+# never touches main, the site or the state branch. Results go to the football-data branch.
+name: football-data
+on:
+  push:
+    branches: ["claude/project-thread-mkwgvl"]
+    paths: ["kil_capital/research/football_fetch.py", ".github/workflows/football-data.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install httpx
+      - run: python kil_capital/research/football_fetch.py
+        env: {OUT: football_data, MINUTES: "50"}
+      - name: Save to football-data branch
+        if: always()
+        run: |
+          cd football_data && git init -q && git checkout -q -b football-data
+          git config user.name kil-bot && git config user.email kil-bot@users.noreply.github.com
+          git add -A && git commit -qm "football data $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" football-data
