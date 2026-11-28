@@ -24,7 +24,7 @@ from .crypto.desk import CryptoDesk
 from .autotrack import AutoTrack
 from .book import Book, candidates as book_candidates
 from .research.recorder import Recorder
-from .budget import FAVOURITE, allocate
+from .budget import FAVOURITE, LEAGUE_MAX, allocate
 from .sports import calibrate, learn, segments
 from .sports.leagues import SERIES_TO_LEAGUE
 from .sports.slate import Slate
@@ -185,7 +185,7 @@ def build(public, data_dir: Path, tz_name: str = SETTINGS.timezone) -> dict:
     cal = calibrate.load(data_dir / "calibration.json")
     return {
         "generated": datetime.now(timezone.utc).isoformat(), "build_seconds": round(time.time() - t0, 1),
-        "mode": "RECOMMEND-ONLY", "bankroll": EQUITY, "budget": BUDGET, "version": VERSION, "kelly_fraction": segments.KELLY_FRACTION, "max_trade": MAX_TRADE, "min_edge": MIN_EDGE, "max_edge": MAX_EDGE,
+        "mode": "RECOMMEND-ONLY", "bankroll": EQUITY, "budget": BUDGET, "version": VERSION, "kelly_fraction": segments.KELLY_FRACTION, "max_trade": MAX_TRADE, "league_max": LEAGUE_MAX, "min_edge": MIN_EDGE, "max_edge": MAX_EDGE,
         "picks": picks, "suspect": suspect, "games": games, "track": sports.get("track", {}),
         "crypto": {k: {kk: v[kk] for kk in ("spot", "vol_annual", "rsi14", "sma50", "sma200", "chart",
                                              "strategies", "kalshi")} for k, v in cry["products"].items()},
