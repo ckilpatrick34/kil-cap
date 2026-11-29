@@ -72,6 +72,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Add Kil Capital Fund data
+        run: |
+          # Written once a day by fund-daily.yml; a missing branch just leaves the fund page on "no data yet".
+          if git ls-remote --exit-code --heads origin fund-data >/dev/null; then
+            git fetch -q --depth=1 origin fund-data
+            mkdir -p site/fund
+            git show FETCH_HEAD:data.json > site/fund/data.json
+          fi
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

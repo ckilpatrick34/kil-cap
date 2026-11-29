@@ -1,0 +1,51 @@
+# Kil Capital Fund: recompute today's targets after the US close and save them to the `fund-data`
+# branch. The dashboard workflow copies that file into the site at /fund/ on its next refresh.
+# RECOMMEND-ONLY: reads public prices from Yahoo Finance; no brokerage account, no keys, no orders.
+name: fund-daily
+
+on:
+  schedule:
+    - cron: "17 22 * * 1-5"   # 22:17 UTC weekdays, after the 4pm ET close in both EST and EDT
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["fund/**", ".github/workflows/fund-daily.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fund-daily
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: fund/requirements.txt
+
+      - run: pip install -r fund/requirements.txt
+
+      - name: Build fund targets
+        run: |
+          mkdir -p out
+          # Yahoo occasionally drops a request; retry once before failing the run.
+          python -m fund.engine --out out/data.json || (sleep 60 && python -m fund.engine --out out/data.json)
+
+      - name: Save to fund-data branch
+        run: |
+          cd out
+          git init -q -b fund-data
+          git add data.json
+          git -c user.name=kil-bot -c user.email=kil-bot@users.noreply.github.com commit -qm "fund $(date -u +%FT%TZ)"
+          # orphan, force-pushed: the branch only ever holds the latest file
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:fund-data
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
