@@ -1,4 +1,7 @@
-"""Leak-free NFL forecast test with the Epochal Time Portal. Recommend-only research; places no orders.
+"""Leak-free NFL forecast test with a "time portal". Recommend-only research; places no orders.
+
+Default source is the FREE portal (kil_capital/research/free_portal.py: official injury report, GDELT news
+headlines, Wayback Machine page text, all held to the cutoff). SOURCE=epochal uses Epochal's paid Time Portal.
 
 Question: does an LLM that reads what was on the web 6 hours before kickoff (injury news, previews)
 forecast 2026 NFL games better than Vegas and Kalshi, and would that have produced bets at Kalshi's
@@ -13,8 +16,11 @@ Leak controls
     model is kept too, so we can tell the value of the news from the value of the model alone.
 
 Stages (each reads/writes OUT dir, resumable, skips games already done)
-  dossier   EPOCHAL_API_KEY      2 searches per game with page text (free tier = 100 requests)
-  forecast  ANTHROPIC_API_KEY    2 model calls per game: with and without the dossier
+  dossier   (free, or EPOCHAL_API_KEY with SOURCE=epochal)  what could be read before as_of
+  coverage  (no keys)            how many games got usable pre-kickoff material (writes COVERAGE.md)
+  export    (no keys)            blind pack (no scores, no prices) for a forecaster with no API bill
+  import    (no keys)            read forecasts.csv (game_id,p_home,p_bare) back in
+  forecast  ANTHROPIC_API_KEY    optional paid route: 2 model calls per game
   score     (no keys)            Brier / log loss vs Vegas de-vig and Kalshi mid, then bets at ask+fee
 
 usage: python -m kil_capital.research.epochal_nfl <stage> <nflverse games.csv> [football_data dir]
@@ -71,6 +77,71 @@ def append(name, row):
 
 # ---------------------------------------------------------------- stage 1: dossiers from the Time Portal
 def dossier(gs):
+    if os.environ.get("SOURCE", "free") == "epochal": return dossier_epochal(gs)
+    from kil_capital.research.free_portal import Portal
+    done = load("dossiers.jsonl"); P = Portal(2026); t_end = time.time() + 60 * float(os.environ.get("MINUTES", "80"))
+    for g in gs:
+        if g["game_id"] in done: continue
+        if time.time() > t_end: print("time budget reached"); break
+        a, h = TEAM[g["away_team"]], TEAM[g["home_team"]]
+        inj = {g["away_team"]: P.injuries(g["away_team"], g["week"]), g["home_team"]: P.injuries(g["home_team"], g["week"])}
+        heads = []
+        for q in (f'"{h.split()[-1]}" "{a.split()[-1]}" NFL', f'"{h}" injury', f'"{a}" injury'):
+            heads += P.headlines(q, g["as_of"])
+        seen = set(); heads = [x for x in heads if not (x["url"] in seen or seen.add(x["url"]))][:30]
+        pages = []
+        for x in heads:
+            if len(pages) >= 4: break
+            pg = P.page(x["url"], g["as_of"])
+            if pg: pages.append(dict(pg, title=x["title"], seen=x["seen"]))
+        append("dossiers.jsonl", dict(game_id=g["game_id"], as_of=g["as_of"], away=g["away_team"], home=g["home_team"],
+                                      week=g["week"], source="free", injuries=inj, headlines=heads, pages=pages,
+                                      hits=[dict(title=p_["title"], url=p_["url"], domain="", published_at=p_["captured"], text=p_["text"]) for p_ in pages]))
+        print(g["game_id"], "inj", sum(map(len, inj.values())), "heads", len(heads), "pages", len(pages), dict(P.calls))
+
+
+def coverage(gs):
+    dos = load("dossiers.jsonl"); n = len(gs); rows = [dos[g["game_id"]] for g in gs if g["game_id"] in dos]
+    c = lambda f: sum(1 for d in rows if f(d))
+    L = [f"# Free time portal coverage, 2026 NFL (cutoff = kickoff - {H:g}h)\n",
+         f"{len(rows)} of {n} finished games have a dossier.\n",
+         "| what the dossier has | games | share |", "|---|---|---|"]
+    for name, f in (("official injury report entries", lambda d: any(d.get("injuries", {}).values())),
+                    ("at least 1 news headline seen before cutoff", lambda d: d.get("headlines")),
+                    ("at least 3 headlines", lambda d: len(d.get("headlines", [])) >= 3),
+                    ("at least 1 full article archived before cutoff", lambda d: d.get("pages")),
+                    ("at least 2 full articles", lambda d: len(d.get("pages", [])) >= 2),
+                    ("nothing at all", lambda d: not (any(d.get("injuries", {}).values()) or d.get("headlines")))):
+        k = c(f); L.append(f"| {name} | {k} | {k / max(1, len(rows)) * 100:.0f}% |")
+    L.append("\nGames counted as usable for the test: those with at least 1 headline or 1 full article.")
+    OUT.mkdir(parents=True, exist_ok=True); (OUT / "COVERAGE.md").write_text("\n".join(L) + "\n"); print("\n".join(L))
+
+
+def export(gs):
+    """Blind pack: matchup, cutoff, injuries, headlines, article text. No scores, no lines, no prices."""
+    dos = load("dossiers.jsonl"); out = []
+    for g in gs:
+        d = dos.get(g["game_id"])
+        if not d: continue
+        inj = "\n".join(f"  {t}: " + ("; ".join(v) if v else "none listed") for t, v in d.get("injuries", {}).items())
+        heads = "\n".join(f"  - {x['title']} ({x['domain']}, seen {x['seen'][:16]})" for x in d.get("headlines", [])[:12])
+        pages = "\n".join(f"  [{p['captured'][:8]}] {p['title']}: {p['text']}" for p in d.get("pages", []))
+        out.append(f"## {g['game_id']} | {TEAM[g['away_team']]} at {TEAM[g['home_team']]} | wk {g['week']} | cutoff {g['as_of']:%Y-%m-%d %H:%M} UTC\n"
+                   f"Injury report (Out/Doubtful/Questionable):\n{inj}\nHeadlines:\n{heads or '  none'}\nArticles:\n{pages or '  none'}\n")
+    OUT.mkdir(parents=True, exist_ok=True); (OUT / "BLIND_PACK.md").write_text("\n".join(out)); print(len(out), "games exported")
+
+
+def import_forecasts(gs):
+    p = OUT / "forecasts.csv"; done = load("forecasts.jsonl"); n = 0
+    for r in csv.DictReader(open(p)):
+        if r["game_id"] in done: continue
+        append("forecasts.jsonl", dict(game_id=r["game_id"], model=r.get("model", "claude-session"), p_news=float(r["p_home"]),
+                                       p_bare=float(r["p_bare"]) if r.get("p_bare") else None, pages=None))
+        n += 1
+    print(n, "forecasts imported")
+
+
+def dossier_epochal(gs):
     from epochal.api import Client
     from epochal.api._errors import APIError
     done, used, cap = load("dossiers.jsonl"), 0, int(os.environ.get("MAX_REQUESTS", "90"))
@@ -184,10 +255,10 @@ def score(gs, fd):
     L = []
     def line(s): print(s); L.append(s)
     ll = lambda p, y: -math.log(p if y else 1 - p)
-    line(f"# Epochal Time Portal NFL test (as_of = kickoff - {H:g}h)\n")
+    line(f"# Time portal NFL test, source {os.environ.get('SOURCE', 'free')} (as_of = kickoff - {H:g}h)\n")
     line(f"{len(rows)} graded games, {sum('kalshi' in r for r in rows)} with a Kalshi price. Lower is better.\n")
     line("| forecaster | games | Brier | log loss |\n|---|---|---|---|")
-    for k in ("vegas", "kalshi", "bare", "news"):
+    for k in ("vegas", "kalshi", "bare", "news"):  # bare may be missing on imported forecasts
         rs = [r for r in rows if r.get(k) is not None]
         if rs: line(f"| {k} | {len(rs)} | {sum((r[k]-r['y'])**2 for r in rs)/len(rs):.4f} | {sum(ll(r[k], r['y']) for r in rs)/len(rs):.4f} |")
     # paired test: news vs vegas log loss per game
@@ -212,5 +283,6 @@ if __name__ == "__main__":
     stage, gpath = sys.argv[1], sys.argv[2]
     gs = games(gpath)
     print(len(gs), "games in scope")
-    {"dossier": lambda: dossier(gs), "forecast": lambda: forecast(gs),
+    {"dossier": lambda: dossier(gs), "forecast": lambda: forecast(gs), "coverage": lambda: coverage(gs),
+     "export": lambda: export(gs), "import": lambda: import_forecasts(gs),
      "score": lambda: score(gs, sys.argv[3] if len(sys.argv) > 3 else None)}[stage]()
