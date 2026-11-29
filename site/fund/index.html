@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kil Capital Fund</title>
+<style>
+:root{
+  --bg:#0b1512;--panel:#12201b;--panel2:#172a23;--line:#243a30;--text:#f1ede2;--muted:#a3b5ab;--faint:#74887d;
+  --accent:#ffb81c;--pos:#46d98a;--neg:#ff6b5e;
+  --s-fund:#d28e05;--s-spy:#338ced;--s-core:#338ced;--s-trend:#00a888;--s-crypto:#d28e05;--s-cash:#55675e;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+.brand{font:700 20px/1 var(--mono);letter-spacing:.08em}.brand b{color:var(--accent)}
+.sub{color:var(--muted);font-size:12px;font-family:var(--mono)}
+a{color:var(--muted)}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}.g6{grid-template-columns:repeat(6,1fr)}
+@media(max-width:900px){.g2{grid-template-columns:1fr}.g6{grid-template-columns:repeat(2,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+h2{font:600 12px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 12px}
+.action{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.action .verb{font:800 28px/1 var(--mono);letter-spacing:.04em}
+.action .verb.hold{color:var(--muted)}.action .verb.go{color:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 12px var(--mono);border:1px solid var(--line)}
+.chip.on{color:var(--neg);border-color:#5a2a26;background:#2a1513}.chip.off{color:var(--pos);border-color:#1f4a33;background:#10261a}
+.kpi .v{font:700 22px/1.1 var(--mono)}.kpi .l{color:var(--muted);font-size:12px}.kpi .c{color:var(--faint);font:12px var(--mono);margin-top:4px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--faint);font:600 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:7px 6px;border-bottom:1px solid #1b2e26;font-family:var(--mono)}
+td.r,th.r{text-align:right}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.stack{display:flex;height:22px;border-radius:4px;overflow:hidden;gap:2px;margin:4px 0 8px}
+.stack div{height:100%}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.tag{font:600 11px var(--mono);padding:2px 7px;border-radius:4px}
+.tag.BUY{background:#10261a;color:var(--pos)}.tag.SELL{background:#2a1513;color:var(--neg)}
+.sig-up{color:var(--pos)}.sig-dn{color:var(--neg)}
+input{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:7px 8px;font:13px var(--mono);width:100%}
+button{background:var(--accent);color:#0b1512;border:0;border-radius:6px;padding:8px 12px;font:700 12px var(--mono);cursor:pointer}
+button.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+.hold-grid{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;align-items:center}
+.chart{position:relative}.chart svg{display:block;width:100%;height:auto}
+.tip{position:absolute;pointer-events:none;background:#0b1512;border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:12px var(--mono);white-space:nowrap;display:none;z-index:2}
+.note{color:var(--faint);font-size:12px}
+.warn{color:var(--accent)}
+@media(max-width:600px){.hide-sm{display:none}.action .verb{font-size:22px}}
+details summary{cursor:pointer;color:var(--muted);font:600 12px var(--mono)}
+pre{white-space:pre-wrap;color:var(--muted);font:12px/1.5 var(--mono)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{padding:5px 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div><div class="brand">KIL <b>CAPITAL</b> FUND</div><div class="sub">S&amp;P core · cross-asset trend · crypto trend · drawdown brake</div></div>
+  <div class="sub" id="asof">loading…</div>
+</header>
+
+<section class="card" style="margin-bottom:14px">
+  <h2>Today's instruction</h2>
+  <div class="action">
+    <div class="verb" id="verb">—</div>
+    <div style="flex:1;min-width:220px"><div id="reason"></div><div class="note" id="next"></div></div>
+    <div id="brake"></div>
+  </div>
+</section>
+
+<section class="grid g6" id="kpis" style="margin-bottom:14px"></section>
+
+<section class="grid g2" style="margin-bottom:14px">
+  <div class="card">
+    <h2>Target portfolio</h2>
+    <div class="stack" id="stack" role="img"></div>
+    <div class="legend" id="stackLegend"></div>
+    <table style="margin-top:10px"><thead><tr><th>Ticker</th><th class="hide-sm">Holding</th><th>Sleeve</th><th class="r">Weight</th><th class="r">Last</th></tr></thead><tbody id="targets"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Your trades</h2>
+    <p class="note" style="margin-top:0">Enter what you hold now. It is saved only in this browser, never sent anywhere.</p>
+    <label class="note">Cash ($)</label><input id="cash" inputmode="decimal" placeholder="0">
+    <div class="hold-grid" style="margin-top:10px" id="holdRows"></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="ghost" id="addRow">+ Holding</button><button id="calc">Calculate trades</button></div>
+    <div id="tradeOut" style="margin-top:12px"></div>
+  </div>
+</section>
+
+<section class="card" style="margin-bottom:14px">
+  <h2>Growth of $10,000 since 2015 (log scale)</h2>
+  <div class="legend"><span><i class="sw" style="background:var(--s-fund)"></i>Kil Capital Fund</span><span><i class="sw" style="background:var(--s-spy)"></i>S&amp;P 500</span></div>
+  <div class="chart" id="eq"></div>
+  <h2 style="margin-top:16px">Fund drawdown from peak</h2>
+  <div class="chart" id="dd"></div>
+</section>
+
+<section class="grid g2" style="margin-bottom:14px">
+  <div class="card">
+    <h2>Signals</h2>
+    <div class="tabs"><button id="tTrend">Trend ETFs</button><button class="ghost" id="tCrypto">Crypto</button></div>
+    <table><thead><tr><th>Asset</th><th>Signal</th><th class="r">12-mo</th><th class="r hide-sm">vs 90d avg</th><th class="r hide-sm">Vol</th></tr></thead><tbody id="signals"></tbody></table>
+  </div>
+  <div class="card">
+    <h2>Calendar-year returns</h2>
+    <table><thead><tr><th>Year</th><th class="r">Fund</th><th class="r">S&amp;P 500</th><th class="r">Edge</th></tr></thead><tbody id="years"></tbody></table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Rules &amp; caveats</h2>
+  <ul id="caveats" class="note"></ul>
+  <details><summary>Full rule set</summary><pre id="rules"></pre></details>
+</section>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const pct=(x,d=1)=>x==null?'—':(x*100).toFixed(d)+'%';
+const spct=(x,d=1)=>x==null?'—':(x>=0?'+':'')+(x*100).toFixed(d)+'%';
+const usd=x=>'$'+Math.round(x).toLocaleString();
+const cls=x=>x==null?'':x>=0?'pos':'neg';
+const SLEEVE={core:['Core · S&P','var(--s-core)'],trend:['Trend','var(--s-trend)'],crypto:['Crypto','var(--s-crypto)'],cash:['Cash · T-bills','var(--s-cash)']};
+const store={get(){try{return JSON.parse(localStorage.getItem('kilfund.v1'))||{}}catch(e){return{}}},set(v){try{localStorage.setItem('kilfund.v1',JSON.stringify(v))}catch(e){}}};
+let D;
+
+fetch('data.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{D=d;render()}).catch(()=>{$('asof').textContent='data not available yet'});
+
+function render(){
+  $('asof').textContent=`Data as of ${D.asof} close · updated ${D.generated}`;
+  const go=D.action!=='HOLD';
+  $('verb').textContent=D.action; $('verb').className='verb '+(go?'go':'hold');
+  $('reason').textContent=D.action_reason+(go?' Place these trades at the next market open.':'');
+  $('next').textContent='Next scheduled rebalance: '+D.next_rebalance;
+  const b=D.brake;
+  $('brake').innerHTML=b.on
+    ?`<span class="chip on">▼ BRAKE ON · drawdown ${pct(b.drawdown)} · risk halved</span>`
+    :`<span class="chip off">● BRAKE OFF · drawdown ${pct(b.drawdown)}</span>`;
+  const f=D.stats.fund,s=D.stats.spy;
+  const k=[['Annual return',pct(f.cagr),pct(s.cagr)],['Worst drawdown',pct(f.max_dd),pct(s.max_dd)],['From peak now',pct(f.dd_now),pct(s.dd_now)],
+           ['Year to date',spct(f.ytd),spct(s.ytd)],['Last 12 months',spct(f.one_year),spct(s.one_year)],['Return ÷ risk',f.ratio.toFixed(2),s.ratio.toFixed(2)]];
+  $('kpis').innerHTML=k.map(([l,v,c])=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="c">S&amp;P 500 ${c}</div></div>`).join('');
+  // allocation
+  const by={};D.targets.forEach(t=>by[t.sleeve]=(by[t.sleeve]||0)+t.weight);
+  const order=['core','trend','crypto','cash'].filter(k=>by[k]>0);
+  $('stack').innerHTML=order.map(k=>`<div title="${SLEEVE[k][0]} ${pct(by[k])}" style="width:${by[k]*100}%;background:${SLEEVE[k][1]}"></div>`).join('');
+  $('stack').setAttribute('aria-label',order.map(k=>`${SLEEVE[k][0]} ${pct(by[k])}`).join(', '));
+  $('stackLegend').innerHTML=order.map(k=>`<span><i class="sw" style="background:${SLEEVE[k][1]}"></i>${SLEEVE[k][0]} ${pct(by[k])}</span>`).join('');
+  $('targets').innerHTML=D.targets.map(t=>`<tr><td>${t.ticker}</td><td class="muted hide-sm">${t.name}</td><td><i class="sw" style="background:${SLEEVE[t.sleeve][1]}"></i>${t.sleeve}</td><td class="r">${pct(t.weight)}</td><td class="r">${t.price!=null?t.price.toLocaleString(undefined,{maximumFractionDigits:2}):'—'}</td></tr>`).join('');
+  // years
+  $('years').innerHTML=D.years.slice().reverse().map(y=>{const e=y.fund-y.spy;return`<tr><td>${y.year}${y.year==+D.asof.slice(0,4)?' YTD':''}</td><td class="r ${cls(y.fund)}">${spct(y.fund)}</td><td class="r ${cls(y.spy)}">${spct(y.spy)}</td><td class="r ${cls(e)}">${spct(e)}</td></tr>`}).join('');
+  // signals
+  const sig=sl=>{$('signals').innerHTML=D.signals.filter(r=>r.sleeve===sl).map(r=>`<tr><td>${r.ticker} <span class="muted hide-sm">${sl==='trend'?r.name:''}</span></td><td class="${r.signal==='UP'?'sig-up':'sig-dn'}">${r.signal==='UP'?'▲ UP':'▼ DOWN'}</td><td class="r ${cls(r.r12)}">${spct(r.r12,0)}</td><td class="r hide-sm ${cls(r.vs_ma)}">${r.vs_ma==null?'—':spct(r.vs_ma)}</td><td class="r hide-sm">${pct(r.vol,0)}</td></tr>`).join('');
+    $('tTrend').className=sl==='trend'?'':'ghost';$('tCrypto').className=sl==='crypto'?'':'ghost'};
+  $('tTrend').onclick=()=>sig('trend');$('tCrypto').onclick=()=>sig('crypto');sig('trend');
+  $('caveats').innerHTML=D.caveats.map(c=>`<li>${c}</li>`).join('');
+  $('rules').textContent=D.rules;
+  drawCharts();
+  initHoldings();
+}
+
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>D&&drawCharts(),150)});
+function drawCharts(){
+  lineChart($('eq'),D.curve,[{k:'fund',name:'Kil Capital Fund',c:'var(--s-fund)'},{k:'spy',name:'S&P 500',c:'var(--s-spy)'}],{log:true,scale:10000,fmt:usd,tfmt:x=>'$'+(x>=1000?Math.round(x/1000)+'k':Math.round(x))});
+  lineChart($('dd'),D.curve,[{k:'dd',name:'Drawdown',c:'var(--neg)'}],{area:true,fmt:x=>pct(x,0),ref:{y:D.brake.trigger,label:'brake −10%'},h:150});
+}
+function lineChart(el,rows,series,o){
+  const W=Math.max(320,el.clientWidth||1100),sm=W<600,H=o.h?(sm?120:o.h):(sm?220:300),m={l:sm?52:64,r:sm?72:110,t:10,b:26};
+  const val=(r,s)=>r[s.k]==null?null:r[s.k]*(o.scale||1);
+  const ys=rows.flatMap(r=>series.map(s=>val(r,s))).filter(v=>v!=null);
+  let lo=Math.min(...ys),hi=Math.max(...ys); if(o.area){hi=0}
+  const tf=o.log?Math.log10:x=>x, inv=o.log?x=>10**x:x=>x;
+  const a=tf(lo),bb=tf(hi),pad=(bb-a)*0.05;
+  const Y=v=>m.t+(H-m.t-m.b)*(1-((tf(v)-(a-(o.area?0:pad)))/((bb+pad)-(a-(o.area?0:pad)))));
+  const X=i=>m.l+(W-m.l-m.r)*i/(rows.length-1);
+  let ticks=[];
+  if(o.log){for(let p=Math.floor(a);p<=Math.ceil(bb);p++)[1,2,5].forEach(k=>{const v=k*10**p;if(v>=lo*0.9&&v<=hi*1.1)ticks.push(v)})}
+  else{const raw=(hi-lo)/4,mag=10**Math.floor(Math.log10(raw)),st=[1,2,5,10].map(k=>k*mag).find(k=>k>=raw);for(let v=Math.ceil(lo/st)*st;v<=hi+1e-9;v+=st)ticks.push(v)}
+  const years=[];rows.forEach((r,i)=>{if(i&&r.d.slice(0,4)!==rows[i-1].d.slice(0,4))years.push([i,r.d.slice(0,4)])});
+  let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${series.map(s=>s.name).join(' vs ')}">`;
+  ticks.forEach(v=>svg+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1d3129"/><text x="${m.l-8}" y="${Y(v)+4}" fill="#74887d" font-size="11" text-anchor="end" font-family="monospace">${(o.tfmt||o.fmt)(v)}</text>`);
+  years.filter((_,i)=>i%(sm?3:2)===0).forEach(([i,y])=>svg+=`<text x="${X(i)}" y="${H-8}" fill="#74887d" font-size="11" text-anchor="middle" font-family="monospace">${y}</text>`);
+  if(o.ref){svg+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(o.ref.y)}" y2="${Y(o.ref.y)}" stroke="#ffb81c" stroke-dasharray="4 4"/><text x="${W-m.r+6}" y="${Y(o.ref.y)+4}" fill="#ffb81c" font-size="11" font-family="monospace">${o.ref.label}</text>`}
+  series.forEach(s=>{
+    const pts=rows.map((r,i)=>val(r,s)==null?null:[X(i),Y(val(r,s))]).filter(Boolean);
+    const d='M'+pts.map(p=>p.map(n=>n.toFixed(1)).join(',')).join('L');
+    if(o.area)svg+=`<path d="${d}L${pts.at(-1)[0]},${Y(0)}L${pts[0][0]},${Y(0)}Z" fill="${s.c}" opacity=".18"/>`;
+    svg+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round"/>`;
+    const last=pts.at(-1); if(!o.area)svg+=`<text x="${last[0]+8}" y="${last[1]+4}" fill="#f1ede2" font-size="12" font-family="monospace">${o.fmt(val(rows.at(-1),s))}</text>`;
+  });
+  svg+=`<line id="xh" y1="${m.t}" y2="${H-m.b}" stroke="#a3b5ab" stroke-width="1" visibility="hidden"/>`;
+  svg+=series.map((s,j)=>`<circle class="dot" data-j="${j}" r="5" fill="${s.c}" stroke="#12201b" stroke-width="2" visibility="hidden"/>`).join('');
+  svg+=`<rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent"/></svg><div class="tip"></div>`;
+  el.innerHTML=svg;
+  const sv=el.querySelector('svg'),tip=el.querySelector('.tip'),xh=sv.querySelector('#xh'),dots=sv.querySelectorAll('.dot');
+  const move=e=>{const b=sv.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX);const x=(cx-b.left)/b.width*W;
+    const i=Math.max(0,Math.min(rows.length-1,Math.round((x-m.l)/(W-m.l-m.r)*(rows.length-1))));const r=rows[i];
+    xh.setAttribute('x1',X(i));xh.setAttribute('x2',X(i));xh.setAttribute('visibility','visible');
+    dots.forEach((c,j)=>{const v=val(r,series[j]);if(v==null)return;c.setAttribute('cx',X(i));c.setAttribute('cy',Y(v));c.setAttribute('visibility','visible')});
+    tip.innerHTML=`<div class="muted">${r.d}</div>`+series.map(s=>`<div><i class="sw" style="background:${s.c}"></i>${s.name}: ${o.fmt(val(r,s))}</div>`).join('');
+    tip.style.display='block';const px=X(i)/W*b.width;tip.style.left=(px>b.width*0.6?px-tip.offsetWidth-12:px+12)+'px';tip.style.top='8px'};
+  sv.addEventListener('mousemove',move);sv.addEventListener('touchmove',move,{passive:true});
+  sv.addEventListener('mouseleave',()=>{tip.style.display='none';xh.setAttribute('visibility','hidden');dots.forEach(c=>c.setAttribute('visibility','hidden'))});
+}
+
+function initHoldings(){
+  const st=store.get();$('cash').value=st.cash??'';
+  const rows=st.holdings&&Object.keys(st.holdings).length?st.holdings:{'':''};
+  $('holdRows').innerHTML='';Object.entries(rows).forEach(([t,q])=>addRow(t,q));
+  $('addRow').onclick=()=>addRow('','');$('calc').onclick=calc;
+  if(st.holdings&&Object.keys(st.holdings).length)calc();
+}
+function addRow(t,q){
+  const g=$('holdRows');
+  const a=document.createElement('input');a.placeholder='Ticker (e.g. SPY, BTC)';a.value=t;a.className='hk';
+  const b=document.createElement('input');b.placeholder='Shares / coins';b.value=q;b.inputmode='decimal';b.className='hq';
+  const x=document.createElement('button');x.textContent='×';x.className='ghost';x.onclick=()=>{a.remove();b.remove();x.remove()};
+  g.append(a,b,x);
+}
+function calc(){
+  const ks=[...document.querySelectorAll('.hk')],qs=[...document.querySelectorAll('.hq')];
+  const hold={};ks.forEach((k,i)=>{const t=k.value.trim().toUpperCase().replace('-USD','');const q=parseFloat(qs[i].value);if(t&&q)hold[t]=(hold[t]||0)+q});
+  const cash=parseFloat($('cash').value)||0;store.set({cash,holdings:hold});
+  const P=D.prices,miss=Object.keys(hold).filter(t=>P[t]==null);
+  let total=cash;Object.entries(hold).forEach(([t,q])=>{if(P[t]!=null)total+=q*P[t]});
+  if(!total){$('tradeOut').innerHTML='<p class="note">Enter cash or holdings to size the trades.</p>';return}
+  const tw={};D.targets.forEach(t=>tw[t.ticker]=t.weight);
+  const names=new Set([...Object.keys(tw),...Object.keys(hold).filter(t=>P[t]!=null)]);
+  const min=Math.max(25,total*0.005);let maxDrift=0;const lines=[];
+  names.forEach(t=>{const cur=(hold[t]||0)*P[t],tgt=(tw[t]||0)*total,diff=tgt-cur;maxDrift=Math.max(maxDrift,Math.abs(diff)/total);
+    if(Math.abs(diff)>=min)lines.push({t,side:diff>0?'BUY':'SELL',usd:Math.abs(diff),qty:Math.abs(diff)/P[t],crypto:!['SPY','BIL'].includes(t)&&!D.signals.some(s=>s.sleeve==='trend'&&s.ticker===t)})});
+  lines.sort((a,b)=>(a.side==='SELL'?-1:1)-(b.side==='SELL'?-1:1)||b.usd-a.usd);
+  const qty=l=>l.crypto?l.qty.toFixed(4):l.qty>=1?Math.round(l.qty):l.qty.toFixed(3);
+  const due=D.action!=='HOLD'||maxDrift>0.05;
+  $('tradeOut').innerHTML=`<div class="note">Account value <b style="color:var(--text)">${usd(total)}</b> · largest gap from target ${pct(maxDrift)}</div>`+
+    (miss.length?`<p class="warn">No price for: ${miss.join(', ')}. Those are left out.</p>`:'')+
+    (due?'':`<p class="note">Today is HOLD and every position is within 5% of target, so no trade is needed. The list shows what a full rebalance would do.</p>`)+
+    (lines.length?`<table><thead><tr><th>Side</th><th>Ticker</th><th class="r">Amount</th><th class="r">Qty</th></tr></thead><tbody>${lines.map(l=>`<tr><td><span class="tag ${l.side}">${l.side}</span></td><td>${l.t}</td><td class="r">${usd(l.usd)}</td><td class="r">${qty(l)}</td></tr>`).join('')}</tbody></table><p class="note">Sells are listed first to free up cash. You can hold the BIL target as cash instead.</p>`:'<p class="pos">On target. No trades.</p>');
+}
+</script>
+</body>
+</html>
