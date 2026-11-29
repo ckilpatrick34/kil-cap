@@ -73,6 +73,11 @@ pre{white-space:pre-wrap;color:var(--muted);font:12px/1.5 var(--mono)}
 
 <section class="grid g6" id="kpis" style="margin-bottom:14px"></section>
 
+<section class="card" style="margin-bottom:14px">
+  <h2>Risk &amp; performance metrics (since mid-2015, daily data)</h2>
+  <table><thead><tr><th>Metric</th><th class="r">Fund</th><th class="r">S&amp;P 500</th><th class="hide-sm">What it means</th></tr></thead><tbody id="metrics"></tbody></table>
+</section>
+
 <section class="grid g2" style="margin-bottom:14px">
   <div class="card">
     <h2>Target portfolio</h2>
@@ -141,8 +146,25 @@ function render(){
     :`<span class="chip off">● BRAKE OFF · drawdown ${pct(b.drawdown)}</span>`;
   const f=D.stats.fund,s=D.stats.spy;
   const k=[['Annual return',pct(f.cagr),pct(s.cagr)],['Worst drawdown',pct(f.max_dd),pct(s.max_dd)],['From peak now',pct(f.dd_now),pct(s.dd_now)],
-           ['Year to date',spct(f.ytd),spct(s.ytd)],['Last 12 months',spct(f.one_year),spct(s.one_year)],['Return ÷ risk',f.ratio.toFixed(2),s.ratio.toFixed(2)]];
+           ['Year to date',spct(f.ytd),spct(s.ytd)],['Last 12 months',spct(f.one_year),spct(s.one_year)],['Sharpe ratio',f.sharpe.toFixed(2),s.sharpe.toFixed(2)]];
   $('kpis').innerHTML=k.map(([l,v,c])=>`<div class="card kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="c">S&amp;P 500 ${c}</div></div>`).join('');
+  const num=(x,d=2)=>x==null?'—':x.toFixed(d);
+  const M=[['Annual return (CAGR)','cagr',pct,'Compound growth per year'],
+    ['Volatility','vol',x=>pct(x),'Annualised standard deviation of returns'],
+    ['Sharpe ratio','sharpe',num,'Return above T-bills per unit of risk. Above 1 is strong'],
+    ['Sortino ratio','sortino',num,'Like Sharpe, but only counts downside swings'],
+    ['Calmar ratio','calmar',num,'Annual return ÷ worst drawdown'],
+    ['Max drawdown','max_dd',x=>pct(x),'Worst fall from a peak'],
+    ['Longest drawdown','dd_days',x=>x==null?'—':Math.round(x/30.4)+' mo','Longest time below a previous high'],
+    ['Beta to S&P','beta',num,'1.0 moves with the market; lower is more independent'],
+    ['Alpha (annual)','alpha',x=>spct(x),'Return not explained by market exposure'],
+    ['Correlation to S&P','corr',num,'How closely returns track the market'],
+    ['Information ratio','info_ratio',num,'Excess return vs S&P per unit of tracking error'],
+    ['Daily VaR (95%)','var95',x=>pct(x,2),'1-in-20 bad day'],
+    ['Months positive','pos_months',x=>pct(x,0),'Share of months that made money'],
+    ['Best month','best_month',x=>spct(x),''],
+    ['Worst month','worst_month',x=>spct(x),'']];
+  $('metrics').innerHTML=M.map(([l,k,fm,w])=>`<tr><td>${l}</td><td class="r">${fm(f[k])}</td><td class="r muted">${fm(s[k])}</td><td class="muted hide-sm" style="font-family:inherit">${w}</td></tr>`).join('');
   // allocation
   const by={};D.targets.forEach(t=>by[t.sleeve]=(by[t.sleeve]||0)+t.weight);
   const order=['core','trend','crypto','cash'].filter(k=>by[k]>0);

@@ -162,6 +162,7 @@ def build(close: pd.DataFrame, volume: pd.DataFrame) -> dict:
     fund = pd.Series(dict(curve))
     spy = (1 + ret.loc[days, CORE]).cumprod()
     spy = spy / spy.iloc[0]
+    rf = ret.loc[days, CASH]  # daily T-bill return = risk-free rate
 
     # ---- today ----
     today = days[-1]
@@ -206,7 +207,7 @@ def build(close: pd.DataFrame, volume: pd.DataFrame) -> dict:
         "targets": targets,
         "signals": signals,
         "prices": last,
-        "stats": {"fund": _stats(fund), "spy": _stats(spy)},
+        "stats": {"fund": _stats(fund, rf, spy), "spy": _stats(spy, rf, spy)},
         "years": _years(fund, spy),
         "curve": _sample(fund, spy, dict(dd_curve)),
         "rules": __doc__.split("Usage:")[0].strip(),
@@ -239,17 +240,45 @@ def _f(x, nd: int = 4):
     return None if math.isnan(x) or math.isinf(x) else round(x, nd)
 
 
-def _stats(eq: pd.Series) -> dict:
+def _stats(eq: pd.Series, rf: pd.Series, bench: pd.Series) -> dict:
+    """Standard fund metrics. Ratios are annualised from daily returns, net of the T-bill rate."""
     r = eq.pct_change().dropna()
+    rf = rf.reindex(r.index).fillna(0.0)
+    b = bench.pct_change().reindex(r.index).fillna(0.0)
+    ex = r - rf
     yrs = len(r) / 252
     cagr = eq.iloc[-1] ** (1 / yrs) - 1
     vol = r.std() * math.sqrt(252)
+    down = ex[ex < 0]
+    downside = math.sqrt((down ** 2).sum() / len(ex)) * math.sqrt(252)
     dd = eq / eq.cummax() - 1
+    # longest stretch below a prior peak, in calendar days
+    under, longest, start = dd < 0, 0, None
+    for d, u in under.items():
+        if u and start is None:
+            start = d
+        if not u and start is not None:
+            longest, start = max(longest, (d - start).days), None
+    if start is not None:
+        longest = max(longest, (eq.index[-1] - start).days)
+    m = eq.resample("ME").last().pct_change().dropna()
+    beta = float(np.cov(r, b)[0, 1] / np.var(b, ddof=1)) if b.std() > 0 else 1.0
+    alpha = (ex.mean() - beta * (b - rf).mean()) * 252
+    act = r - b
+    te = act.std() * math.sqrt(252)
     ytd = eq[eq.index.year == eq.index[-1].year]
     prev = eq[eq.index.year < eq.index[-1].year]
     one_y = eq.iloc[-1] / eq[eq.index <= eq.index[-1] - pd.DateOffset(years=1)].iloc[-1] - 1
-    return {"cagr": _f(cagr), "vol": _f(vol), "ratio": _f(cagr / vol), "max_dd": _f(dd.min()),
-            "dd_now": _f(dd.iloc[-1]), "ytd": _f(ytd.iloc[-1] / (prev.iloc[-1] if len(prev) else ytd.iloc[0]) - 1),
+    return {"cagr": _f(cagr), "vol": _f(vol), "ratio": _f(cagr / vol),
+            "sharpe": _f(ex.mean() / r.std() * math.sqrt(252)),
+            "sortino": _f(ex.mean() * 252 / downside) if downside else None,
+            "calmar": _f(cagr / abs(dd.min())) if dd.min() < 0 else None,
+            "max_dd": _f(dd.min()), "dd_now": _f(dd.iloc[-1]), "dd_days": int(longest),
+            "beta": _f(beta), "alpha": _f(alpha), "corr": _f(r.corr(b)),
+            "info_ratio": _f(act.mean() * 252 / te) if te > 0 else None,
+            "pos_months": _f((m > 0).mean()), "best_month": _f(m.max()), "worst_month": _f(m.min()),
+            "var95": _f(np.percentile(r, 5)),
+            "ytd": _f(ytd.iloc[-1] / (prev.iloc[-1] if len(prev) else ytd.iloc[0]) - 1),
             "one_year": _f(one_y), "growth_of_10k": _f(10000 * eq.iloc[-1], 0)}
 
 
