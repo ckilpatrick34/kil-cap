@@ -216,7 +216,8 @@ class Slate:
                             sz = SEG.size(bs["fair"], bs["price"], equity, max_trade, mult)
                             count, stake = sz["count"], sz["stake"]
                             would = ok and mult > 0 and count >= 1
-                            held = GATE.reason(gate, key, kind) or flag["hold"]   # logged + graded, never shown
+                            held = (GATE.reason(gate, key, kind)                # logged + graded, never shown
+                                    or NEWS.pick_hold(key, flag, kind, c.get("team"), bs["side"]))
                             row.update(tradeable=would and not held, confidence=conf, stake=stake,
                                        count=count, roi=sz["roi"], exp_profit=sz["exp_profit"], segment=sk,
                                        segment_mult=mult, gated=held)

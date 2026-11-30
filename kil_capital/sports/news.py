@@ -3,8 +3,13 @@
 Nothing here is a news feed.  Two public signals stand in for "the market knows something our ratings don't":
   * the sportsbook line moved sharply from its open (spread / total points, or NHL moneyline probability), and
   * players listed Questionable / Day-to-day / Game-time on ESPN (status unknown until tip).
-A sharp move HOLDS the game's picks (priced, logged, graded, never recommended) until a human verifies the news;
-unresolved statuses only warn.  Thresholds are fixed here, not fitted."""
+A sharp move HOLDS only the picks it moved AGAINST (priced, logged, graded, never recommended) until a human verifies
+the news; picks the market moved WITH stay live, and the move is still recorded on the game flags.  Backtest
+(research/sharp_move_hold, Nov 30 2026): adverse moves lost ~10% on Kalshi, moves with the pick ~broke even.
+Unresolved statuses only warn.  Thresholds are fixed here, not fitted.
+
+Signs: spread_move = spread_home - spread_home_open (> 0: home less favoured = AGAINST home, WITH away);
+total_move = total - total_open (> 0: AGAINST under, WITH over); prob_move = p_home - p_home_open (< 0: AGAINST home)."""
 from __future__ import annotations
 
 from .model import devig
@@ -35,8 +40,8 @@ def flags(league: str, odds: dict | None, summary: dict | None) -> dict:
         why.append(f"total moved {tm:+g} since open")
     if pm is not None and abs(pm) >= ML_MOVE:
         why.append(f"moneyline moved {pm * 100:+.0f} pts of win chance since open")
-    if why:
-        out["hold"] = "verify news: " + "; ".join(why)
+    if why:   # game-level text kept for the site; pick_hold() decides which side is actually held
+        out["hold"] = "verify news: " + "; ".join(why) + " (" + ", ".join(_held_sides(league, out)) + " picks held)"
     for team in (summary or {}).get("injuries") or []:
         abbr = (team.get("team") or {}).get("abbreviation") or "?"
         for inj in team.get("injuries") or []:
@@ -44,3 +49,51 @@ def flags(league: str, odds: dict | None, summary: dict | None) -> dict:
             if st in UNSURE:
                 out["unsure"].append(f"{abbr}: {(inj.get('athlete') or {}).get('displayName', '?')} ({st})")
     return out
+
+
+def _sharp(league: str, flags: dict) -> dict:
+    """Moves past the hold thresholds: {"spread": move, "total": move, "prob": move} (only the sharp ones)."""
+    sm, tm, pm = (flags or {}).get("spread_move"), (flags or {}).get("total_move"), (flags or {}).get("prob_move")
+    out = {}
+    if sm is not None and league in SPREAD_MOVE and abs(sm) >= SPREAD_MOVE[league]:
+        out["spread"] = sm
+    if tm is not None and league in TOTAL_MOVE and abs(tm) >= TOTAL_MOVE[league]:
+        out["total"] = tm
+    if pm is not None and abs(pm) >= ML_MOVE:
+        out["prob"] = pm
+    return out
+
+
+def _held_sides(league: str, flags: dict) -> list[str]:
+    sh, out = _sharp(league, flags), []
+    for k, label in (("spread", "spread"), ("prob", "moneyline")):
+        if k in sh:
+            # spread up / prob down = market moved toward away -> home picks held
+            team = "home" if (sh[k] > 0 if k == "spread" else sh[k] < 0) else "away"
+            out.append(f"{team} {label}")
+    if "total" in sh:
+        out.append("under" if sh["total"] > 0 else "over")
+    return out
+
+
+def pick_hold(league: str, flags: dict | None, kind: str, team: str | None, side: str) -> str | None:
+    """Hold reason if a sharp move went AGAINST this pick, else None.
+    kind: winner / spread / total / team_total (slate.py contracts); team: "home"/"away" (winner/spread/team_total);
+    side: "yes"/"no" bought.  Winner/spread picks react to spread and moneyline moves on the team they back;
+    total/team_total picks react to the game-total move (YES = over, NO = under)."""
+    sh = _sharp(league, flags or {})
+    if not sh:
+        return None
+    why = []
+    if kind in ("winner", "spread") and team in ("home", "away"):
+        backs = team if side == "yes" else ("away" if team == "home" else "home")
+        sgn = 1 if backs == "home" else -1
+        if "spread" in sh and sh["spread"] * sgn > 0:       # home spread rose = home less favoured
+            why.append(f"spread moved {sh['spread']:+g} against {backs}")
+        if "prob" in sh and sh["prob"] * sgn < 0:           # home win prob fell = against home
+            why.append(f"moneyline moved {sh['prob'] * 100:+.0f} pts of win chance against {backs}")
+    elif kind in ("total", "team_total") and "total" in sh:
+        over = side == "yes"
+        if (sh["total"] < 0) == over:                       # total fell = against over; rose = against under
+            why.append(f"total moved {sh['total']:+g} against the {'over' if over else 'under'}")
+    return "verify news: " + "; ".join(why) if why else None

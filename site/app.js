@@ -1272,11 +1272,11 @@ function prediction(g) {
   const p = win?.p_fair != null ? ` (${pct(win.p_fair, 0)})` : "";
   return `Our call: <b>${esc(w?.abbr || w?.name || "")}</b>${p}, ${esc(g.away?.abbr || "")} ${Math.round(a)} – ${esc(g.home?.abbr || "")} ${Math.round(h)}`;
 }
-// Line-move / injury-status flags from the pipeline (sports/news.py). A hold keeps the game's picks off the slate.
+// Line-move / injury-status flags from the pipeline (sports/news.py). A sharp move holds only the picks it moved against.
 function gameFlags(g) {
   const f = g.flags || {};
   const out = [];
-  if (f.hold) out.push(`<span class="flag hold" title="Picks held until the news is checked">⚠ ${esc(f.hold)}</span>`);
+  if (f.hold) out.push(`<span class="flag hold" title="Sharp line move: only picks on the side the market moved against are held until the news is checked; picks it moved toward stay live">⚠ ${esc(f.hold)}</span>`);
   if (f.unsure?.length)
     out.push(`<span class="flag warn" title="${esc(f.unsure.join("; "))}">? ${f.unsure.length} player${f.unsure.length > 1 ? "s" : ""} questionable</span>`);
   return out.length ? "<br>" + out.join(" ") : "";

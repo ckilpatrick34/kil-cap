@@ -11,6 +11,56 @@ def test_sharp_spread_move_holds_the_game():
     assert f["spread_move"] == -3.5 and f["hold"].startswith("verify news: spread moved -3.5")
 
 
+def test_game_hold_text_names_the_side_held():
+    f = N.flags("nba", {"spread_open": -3.0, "spread_home": -6.5}, {})   # moved toward home
+    assert f["hold"].endswith("(away spread picks held)")
+
+
+# ---- against-only holds (pick_hold) ----
+TOWARD_AWAY = {"spread_move": 3.5}    # home -6.5 -> -3.0: home less favoured = AGAINST home
+TOWARD_HOME = {"spread_move": -3.5}   # home -3.0 -> -6.5: WITH home, AGAINST away
+
+
+def test_spread_move_against_home_holds_home_not_away():
+    assert N.pick_hold("nba", TOWARD_AWAY, "spread", "home", "yes")       # YES home cover
+    assert N.pick_hold("nba", TOWARD_AWAY, "spread", "away", "no")        # NO on away cover = backs home
+    assert N.pick_hold("nba", TOWARD_AWAY, "spread", "away", "yes") is None
+    assert N.pick_hold("nba", TOWARD_AWAY, "winner", "home", "no") is None
+
+
+def test_spread_move_with_home_holds_away_not_home():
+    assert N.pick_hold("nba", TOWARD_HOME, "spread", "home", "yes") is None
+    assert N.pick_hold("nba", TOWARD_HOME, "winner", "home", "yes") is None
+    assert "against away" in N.pick_hold("nba", TOWARD_HOME, "spread", "away", "yes")
+    assert N.pick_hold("nba", TOWARD_HOME, "spread", "home", "no")
+
+
+def test_total_move_up_holds_under_not_over_and_vice_versa():
+    up, down = {"total_move": 4.5}, {"total_move": -4.5}
+    assert "against the under" in N.pick_hold("nba", up, "total", None, "no")
+    assert N.pick_hold("nba", up, "total", None, "yes") is None
+    assert "against the over" in N.pick_hold("nba", down, "total", None, "yes")
+    assert N.pick_hold("nba", down, "total", None, "no") is None
+    assert N.pick_hold("nba", up, "team_total", "home", "no") and N.pick_hold("nba", up, "team_total", "home", "yes") is None
+
+
+def test_ml_prob_move_holds_the_side_it_moved_against():
+    f = N.flags("nhl", {"ml_home_open": 110, "ml_away_open": -130, "ml_home": -160, "ml_away": 135}, {})
+    assert f["prob_move"] > 0.06                                            # home win chance rose
+    assert "against away" in N.pick_hold("nhl", f, "winner", "away", "yes")
+    assert N.pick_hold("nhl", f, "winner", "home", "no")                    # NO home = backs away
+    assert N.pick_hold("nhl", f, "winner", "home", "yes") is None
+    assert N.pick_hold("nhl", {"prob_move": -0.08}, "winner", "home", "yes")
+    assert N.pick_hold("nhl", {"prob_move": -0.08}, "winner", "away", "yes") is None
+
+
+def test_spread_move_does_not_hold_totals_and_small_moves_hold_nothing():
+    assert N.pick_hold("nba", TOWARD_AWAY, "total", None, "no") is None
+    assert N.pick_hold("nba", {"spread_move": 1.5, "total_move": 2.0}, "spread", "home", "yes") is None
+    assert N.pick_hold("cfb", {"spread_move": 2.5}, "spread", "home", "yes") is None   # CFB needs 3
+    assert N.pick_hold("cbb", None, "spread", "home", "yes") is None
+
+
 def test_small_moves_do_not_hold():
     f = N.flags("nba", {"spread_open": -3.0, "spread_home": -4.0, "total_open": 220, "total": 222}, {})
     assert f["hold"] is None
