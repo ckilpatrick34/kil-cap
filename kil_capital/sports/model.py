@@ -6,6 +6,7 @@ Everything here is our own projection.  The sportsbook line is used afterwards o
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from statistics import NormalDist
 
 from .leagues import League
 from .ratings import Ratings, norm_cdf
@@ -121,16 +122,39 @@ def devig(ml_a: float | None, ml_b: float | None) -> float | None:
     return pa / (pa + pb)
 
 
+# Leagues whose ESPN "spread" is a fixed run/puck line (always +/-1.5), not the book's expected margin.
+FIXED_LINE_LEAGUES = ("nhl",)
+
+
+def book_margin(lg: League, odds: dict | None, p_home: float | None = None) -> float | None:
+    """The book's expected home margin.
+
+    For most leagues that is minus the home spread.  ESPN's hockey "spread" is the +/-1.5 puck line, which says
+    nothing about the expected margin (a pick'em still shows a 1.5-goal line), so for NHL the margin is backed out
+    of the de-vigged moneyline instead: the margin m with P(home margin > 0) = p_home under our normal model,
+    i.e. m = sigma_margin * Phi^-1(p_home).  This is the exact inverse of p_home_win()."""
+    if not odds:
+        return None
+    if lg.key not in FIXED_LINE_LEAGUES and odds.get("spread_home") is not None:
+        return -odds["spread_home"]
+    if p_home is None:
+        p_home = devig(odds.get("ml_home"), odds.get("ml_away"))
+    if p_home is None:
+        return None
+    return lg.sigma_margin * NormalDist().inv_cdf(min(max(p_home, 0.01), 0.99))
+
+
 def book_view(lg: League, odds: dict | None) -> dict:
     """The book's implied home margin / total / home-win probability (vig removed)."""
     if not odds:
         return {}
     out = {}
-    if odds.get("spread_home") is not None:
-        out["margin"] = -odds["spread_home"]
+    p = devig(odds.get("ml_home"), odds.get("ml_away"))
+    m = book_margin(lg, odds, p)
+    if m is not None:
+        out["margin"] = m
     if odds.get("total") is not None:
         out["total"] = odds["total"]
-    p = devig(odds.get("ml_home"), odds.get("ml_away"))
     if p is None and "margin" in out:      # no moneyline posted: the spread still implies the book's win chance
         p = p_home_win(lg, out["margin"])
         out["p_home_src"] = "spread"

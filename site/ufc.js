@@ -1,5 +1,5 @@
 // UFC tab: Kil Cap vs Vegas on every upcoming UFC fight, with a BET / No bet call.
-// The goal is beating the sportsbooks; Kalshi is only where a bet gets placed.
+// The Vegas line is the benchmark; Kalshi is only where a bet gets placed.
 // Data: state.json "ufc" block from kil_capital/ufc/desk.py. Uses app.js globals ($, esc, pct, cents, usd, startsIn).
 // Recommend-only: nothing here places an order.
 "use strict";
@@ -39,7 +39,7 @@ window.renderUfc = function renderUfc() {
     <div><span>Kil Cap vs Vegas, live</span><b>${esc(r(rec.model))}</b><small>Vegas ${esc(r(rec.vegas))}</small></div>
     <div><span>Paper bets graded</span><b>${rec.bets?.n ? usd(rec.bets.pl, 2) : "–"}</b><small>${rec.bets?.n ? `${rec.bets.won}-${rec.bets.n - rec.bets.won} on ${usd(rec.bets.staked, 2)} staked` : "none settled yet"}</small></div>
   </div>
-  <p class="small muted ufc-note">The goal is to beat the sportsbooks. Kalshi is only where the bet gets placed. Our model alone picks fewer winners than Vegas and lost about ${pct(-(bt.model_return ?? 0.1), 0)} betting against the closing line in the backtest, so the Vegas line is the bar. A <b>BET</b> appears only when Kalshi sells a fighter at least 3¢ cheaper than the Vegas fair price, after Kalshi's fee. Most fights will say <b>No bet</b>, and that is the point.</p>`;
+  <p class="small muted ufc-note">The Vegas line is the benchmark. Kalshi is only where the bet gets placed. Our model alone picks fewer winners than Vegas and lost about ${pct(-(bt.model_return ?? 0.1), 0)} betting against the closing line in the backtest, so the Vegas line is the bar. A <b>BET</b> appears only when Kalshi sells a fighter at least 3¢ cheaper than the Vegas fair price, after Kalshi's fee. Most fights will say <b>No bet</b>, and that is the point.</p>`;
   if (!fights.length) {
     el.innerHTML = sum + `<p class="empty">No UFC fights in the next two weeks.</p>`;
     return;

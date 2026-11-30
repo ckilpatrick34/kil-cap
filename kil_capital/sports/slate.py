@@ -20,6 +20,9 @@ from . import learn
 from . import model as M
 from . import calibrate as CAL
 from . import live as LIVE
+from . import gate as GATE
+from . import news as NEWS
+from .execution import exec_info
 from . import segments as SEG
 from .espn import Espn, merge_odds
 from .kalshi_games import all_markets, attach
@@ -152,6 +155,7 @@ class Slate:
         today = datetime.now(self.tz).date()
         games_out, signals, errors, rn = [], [], [], {}
         params, seg = learn.load(self.params_path), SEG.load_table(self.segments_path)
+        gate = GATE.table(self.track.rows)
         w_mkt = CAL.weight(self.dir / "calibration.json")
         for key in self.leagues:
             lg, _lam = learn.effective(key, params)
@@ -187,6 +191,7 @@ class Slate:
                 if not proj:
                     continue
                 book = M.book_view(lg, g["odds"])
+                flag = NEWS.flags(key, g["odds"], summ)
                 mean_b = M.blend(lg, proj, book)
                 rows = []
                 for kind in ("winner", "spread", "total", "team_total"):
@@ -197,6 +202,7 @@ class Slate:
                         row = {**c, "p_model": probs["model"], "p_book": probs["book"], "p_fair": probs["fair"],
                                "best": bs}
                         if bs:
+                            row["exec"] = exec_info(c, bs["side"])
                             bs["fair_raw"] = bs["fair"]
                             bs["fair"] = self.track.shrink(key, kind, bs["edge"], bs["fair"])
                             bs["edge"] -= bs["fair_raw"] - bs["fair"]
@@ -209,11 +215,13 @@ class Slate:
                             mult = seg.get(sk, {}).get("mult", 1.0)
                             sz = SEG.size(bs["fair"], bs["price"], equity, max_trade, mult)
                             count, stake = sz["count"], sz["stake"]
-                            row.update(tradeable=ok and mult > 0 and count >= 1, confidence=conf, stake=stake,
+                            would = ok and mult > 0 and count >= 1
+                            held = GATE.reason(gate, key, kind) or flag["hold"]   # logged + graded, never shown
+                            row.update(tradeable=would and not held, confidence=conf, stake=stake,
                                        count=count, roi=sz["roi"], exp_profit=sz["exp_profit"], segment=sk,
-                                       segment_mult=mult)
-                            if row["tradeable"]:
-                                signals.append({
+                                       segment_mult=mult, gated=held)
+                            if would:
+                                sig = {
                                     "ticker": c["ticker"], "side": bs["side"], "price": bs["price"],
                                     "edge": round(bs["edge"], 4), "fair": round(bs["fair"], 4),
                                     "strategy_id": STRATEGY_ID, "count": count, "confidence": conf,
@@ -221,13 +229,15 @@ class Slate:
                                     "segment": sk, "segment_mult": mult, "league": lg.name, "game_id": g["id"],
                                     "title": f"{g['name']}: {self.label(g, c)} {bs['side'].upper()}",
                                     "start": g["start"], "model_fair": round(bs["model_fair"], 4),
-                                    "mid": None if bs["mid"] is None else round(bs["mid"], 4)})
-                                self.track.record(signals[-1], key, kind, c.get("close_ts"))
+                                    "mid": None if bs["mid"] is None else round(bs["mid"], 4)}
+                                self.track.record(sig, key, kind, c.get("close_ts"))
+                                if not held:
+                                    signals.append(sig)
                         rows.append(row)
                 games_out.append({
                     "id": g["id"], "league": lg.name, "league_key": key, "name": g["name"], "start": g["start"],
                     "state": g["state"], "detail": g["detail"], "venue": g["venue"],
-                    "home": g["home"], "away": g["away"], "odds": g["odds"], "book": book,
+                    "home": g["home"], "away": g["away"], "odds": g["odds"], "book": book, "flags": flag,
                     "model": {"margin": round(proj["margin"], 1), "total": round(proj["total"], 1),
                               "blend_margin": round(mean_b["margin"], 1), "blend_total": round(mean_b["total"], 1),
                               "games_played": proj["games_played"], "notes": proj["notes"],
@@ -243,7 +253,8 @@ class Slate:
         with self._lock:
             self.state = {"updated": datetime.now(timezone.utc).isoformat(), "games": games_out,
                           "signals": signals, "errors": errors + ([self.espn.last_error] if self.espn.last_error else []),
-                          "ratings_n": rn, "track": self.track.summary()}
+                          "ratings_n": rn, "track": self.track.summary(),
+                          "gate": GATE.summary(GATE.table(self.track.rows))}
         return self.state
 
     @staticmethod

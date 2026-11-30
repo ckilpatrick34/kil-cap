@@ -117,4 +117,8 @@ class Track:
         tot = {"graded": len(graded), "pending": pending,
                "wins": sum(r["result"] == "W" for r in graded),
                "pnl_per_contract": round(sum(r["pnl"] for r in graded), 3)}
+        clv = [r["clv"] for r in graded if r.get("clv") is not None]
+        tot["clv_n"] = len(clv)                     # closing-line value: closing price minus price paid
+        tot["avg_clv"] = round(sum(clv) / len(clv), 4) if clv else None
+        tot["clv_beat"] = round(sum(c > 0 for c in clv) / len(clv), 3) if clv else None
         return {"total": tot, "buckets": rows}

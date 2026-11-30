@@ -26,7 +26,9 @@ CRYPTO = ("KXBTC", "KXETH")      # hourly/daily BTC and ETH ladders (spike-fade 
 TAIL = 15                        # cents: longshot <= 15c on either side (covers <=10c sells and >=85c favourites)
 HORIZON = 24 * 3600
 KEEP_DAYS = 35
-MAX_PAGES = 12                   # x1000 markets / trades per run
+MAX_PAGES = 25                   # x1000 markets / trades per stream per run (public client is paced ~2 req/s)
+# A listing that does not finish within MAX_PAGES (or the run's time budget) is NOT dropped: its cursor and the
+# exact query are saved in state["resume"] and the next run continues from there before starting a new listing.
 MAX_BOOKS = 20
 MAX_BYTES = 400e6                # stop writing (and say so) rather than bloat the state branch
 
@@ -55,18 +57,31 @@ class Recorder:
         cnt = self.st["days"].setdefault(day, {})
         cnt[stream] = cnt.get(stream, 0) + len(rows)
 
-    def _pages(self, path, params):
-        cursor, n = None, 0
-        while n < MAX_PAGES:
+    def _pages(self, key, path, params):
+        """Yield every page of `path`.  If the page cap or the time budget stops us, save the cursor and the query so
+        the next run resumes the same listing (nothing is skipped).  self.done[key] says whether it finished."""
+        resume = self.st.setdefault("resume", {})
+        saved = resume.pop(key, None)
+        if saved:
+            params, cursor = saved["params"], saved["cursor"]
+        else:
+            cursor = None
+        self.params[key], self.done[key], n = params, False, 0
+        while True:
+            if n >= MAX_PAGES or time.time() - self.t0 > self.budget_s:
+                resume[key] = {"params": params, "cursor": cursor}
+                self.notes.append(f"{path}: listing continues next run ({n} pages this run)")
+                return
             d = self.pub.get(path, {**params, **({"cursor": cursor} if cursor else {})}, ttl=0)
             yield d
             cursor, n = d.get("cursor"), n + 1
             if not cursor:
+                self.done[key] = True
                 return
-        self.errors.append(f"{path}: page cap hit, data truncated this run")
 
     def run(self, now: float | None = None, budget_s: float = 60) -> dict:
         now, t0, self.errors = now or time.time(), time.time(), []
+        self.now, self.t0, self.budget_s, self.notes, self.params, self.done = now, t0, budget_s, [], {}, {}
         if sum(f.stat().st_size for f in self.dir.rglob("*") if f.is_file()) > MAX_BYTES:
             self.errors.append("recorder size cap hit: not writing")
             return self.status(now)
@@ -80,18 +95,22 @@ class Recorder:
             except Exception as e:  # one failing stream must not stop the others
                 self.errors.append(f"{step.__name__}: {e}")
         self._prune(now)
-        self.st["last_run"], self.st["last_errors"] = now, self.errors
+        self.st["last_run"], self.st["last_errors"], self.st["last_notes"] = now, self.errors, self.notes
         self.sp.write_text(json.dumps(self.st, separators=(",", ":")))
         return self.status(now)
 
     def _sweep(self, now):
         q, track, booked = self.st["quotes"], self.st["track"], set(self.st["booked"])
         rows, books = [], []
-        params = {"status": "open", "limit": 1000, "min_close_ts": int(now), "max_close_ts": int(now + HORIZON)}
-        for d in self._pages("/markets", params):
+        # Kalshi only honours min/max_close_ts with an empty status (or status=closed), so status is filtered here.
+        # mve_filter=exclude drops multi-leg combos server-side (they can fill many pages and no lead uses them).
+        params = {"limit": 1000, "min_close_ts": int(now), "max_close_ts": int(now + HORIZON), "mve_filter": "exclude"}
+        for d in self._pages("markets", "/markets", params):
             for m in d.get("markets", []):
                 t = m.get("ticker", "")
                 if t.startswith("KXMVE"):        # multi-leg combos: not part of any lead
+                    continue
+                if m.get("status") not in (None, "open", "active"):
                     continue
                 b, a = _c(_dollars(m, "yes_bid")), _c(_dollars(m, "yes_ask"))
                 tail = (a is not None and 0 < a <= TAIL) or (b is not None and b >= 100 - TAIL)
@@ -114,7 +133,9 @@ class Recorder:
         track, seen = self.st["track"], set(self.st.get("tape_ids", []))
         since = self.st.get("tape_ts") or now - 300
         rows, newest, ids = [], since, []
-        for d in self._pages("/markets/trades", {"limit": 1000, "min_ts": int(since) - 5}):
+        # A fixed [min_ts, max_ts] window, so a listing resumed next run is the same listing.
+        window = {"limit": 1000, "min_ts": int(since) - 5, "max_ts": int(now)}
+        for d in self._pages("tape", "/markets/trades", window):
             for tr in d.get("trades", []):
                 t, tid = tr.get("ticker", ""), tr.get("trade_id")
                 ts = _ts(tr.get("created_time")) or now
@@ -126,7 +147,10 @@ class Recorder:
                              "n": tr.get("count") if tr.get("count") is not None else tr.get("count_fp"),
                              "s": tr.get("taker_side"), "id": tid})
         self._w("tape", rows, now)
-        self.st["tape_ts"], self.st["tape_ids"] = newest, ids[:3000]
+        new = set(ids)
+        self.st["tape_ids"] = (ids + [i for i in self.st.get("tape_ids", []) if i not in new])[:6000]
+        if self.done.get("tape"):          # window finished: the next window starts at its end
+            self.st["tape_ts"] = max(newest, self.params["tape"]["max_ts"])
 
     def _settle(self, now):
         track = self.st["track"]
@@ -182,4 +206,5 @@ class Recorder:
                 "totals": {k: sum(v.get(k, 0) for v in days.values())
                            for k in ("quotes", "tape", "books", "settle", "fees", "incentives")},
                 "tracking": len(self.st["track"]), "incentives": self.st.get("inc_status"),
-                "last_run": self.st.get("last_run"), "errors": self.st.get("last_errors", [])}
+                "last_run": self.st.get("last_run"), "errors": self.st.get("last_errors", []),
+                "notes": self.st.get("last_notes", []), "resuming": sorted(self.st.get("resume", {}))}

@@ -41,11 +41,21 @@ def event_suffix(event_ticker: str) -> str:
     return (event_ticker or "").split("-", 1)[-1]
 
 
+def _size(m: dict, key: str) -> float | None:
+    """Contracts resting at the top of book (Kalshi `<key>_fp`, fixed-point string), None when not reported."""
+    v = m.get(f"{key}_fp", m.get(key))
+    try:
+        return None if v is None or v == "" else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
 def _quote(m: dict) -> dict:
     yb, ya = _dollars(m, "yes_bid"), _dollars(m, "yes_ask")
     return {"ticker": m["ticker"], "event": m.get("event_ticker"), "title": m.get("title", ""),
             "sub": m.get("yes_sub_title") or "", "strike": m.get("floor_strike"),
             "yes_bid": float(yb) if yb else None, "yes_ask": float(ya) if ya else None,
+            "yes_bid_size": _size(m, "yes_bid_size"), "yes_ask_size": _size(m, "yes_ask_size"),
             "volume": m.get("volume_fp") or m.get("volume") or 0, "oi": m.get("open_interest_fp") or m.get("open_interest") or 0,
             "close_ts": _ts(m.get("close_time"))}
 

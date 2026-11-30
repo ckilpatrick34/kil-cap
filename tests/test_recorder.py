@@ -74,3 +74,49 @@ def test_settles_after_close_and_stops_tracking(tmp_path):
     st = Recorder(pub, tmp_path).run(now=close)
     assert {r["t"]: r["result"] for r in rows(tmp_path, "settle")} == {"KXNBA-A": "no", "KXBTCD-X": "no"}
     assert st["tracking"] == 0
+
+
+class PagedPublic(FakePublic):
+    """/markets and /markets/trades split across cursor pages."""
+    def __init__(self, n_pages=5):
+        super().__init__()
+        self.n_pages, self.seen = n_pages, []
+
+    def get(self, path, params=None, ttl=None):
+        if path in ("/markets", "/markets/trades") and "tickers" not in (params or {}):
+            self.calls.append(path)
+            self.seen.append((path, dict(params)))
+            i = int(params.get("cursor") or 0)
+            nxt = str(i + 1) if i + 1 < self.n_pages else ""
+            if path == "/markets":
+                return {"markets": [{"ticker": f"KXNBA-P{i}", "yes_bid_dollars": "0.03", "yes_ask_dollars": "0.05",
+                                     "status": "active", "close_time": "2027-01-15T10:00:00Z"}], "cursor": nxt}
+            return {"trades": [{"trade_id": f"t{i}", "ticker": f"KXBTCD-P{i}", "yes_price_dollars": "0.50",
+                                "count": 1, "taker_side": "yes", "created_time": "2027-01-15T09:00:00Z"}],
+                    "cursor": nxt}
+        return super().get(path, params, ttl)
+
+
+def test_page_cap_resumes_next_run_instead_of_truncating(tmp_path, monkeypatch):
+    import kil_capital.research.recorder as R
+    monkeypatch.setattr(R, "MAX_PAGES", 2)
+    pub = PagedPublic(n_pages=5)
+    st = Recorder(pub, tmp_path).run(now=NOW)
+    assert not [e for e in st["errors"] if "truncated" in e]
+    assert set(st["resuming"]) == {"markets", "tape"} and st["notes"]
+    first_tape = [p for path, p in pub.seen if path == "/markets/trades"][0]
+    for k in range(1, 3):                                       # two more runs finish both listings
+        st = Recorder(pub, tmp_path).run(now=NOW + 150 * k)
+    assert st["resuming"] == []
+    assert {r["t"] for r in rows(tmp_path, "quotes")} == {f"KXNBA-P{i}" for i in range(5)}   # every page recorded
+    assert [r["id"] for r in rows(tmp_path, "tape")] == [f"t{i}" for i in range(5)]           # no gap, no repeat
+    tape_q = [p for path, p in pub.seen if path == "/markets/trades"]
+    assert all(p["max_ts"] == first_tape["max_ts"] for p in tape_q[:5])    # resumed pages keep the same window
+    assert Recorder(pub, tmp_path).st["tape_ts"] >= first_tape["max_ts"]  # window done: next one starts after it
+
+
+def test_markets_query_is_one_kalshi_accepts(tmp_path):
+    pub = PagedPublic(n_pages=1)
+    Recorder(pub, tmp_path).run(now=NOW)
+    q = [p for path, p in pub.seen if path == "/markets"][0]
+    assert "status" not in q and q["mve_filter"] == "exclude" and q["max_close_ts"] > q["min_close_ts"]

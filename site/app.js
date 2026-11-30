@@ -143,6 +143,7 @@ function inWindow(p, w = F.w) {
   if (!p.start) return true; // crypto: always open
   const t = Date.parse(p.start),
     now = Date.now();
+  if (w === "soon") return t > now && t < now + 2 * 36e5; // tips off within 2 hours
   if (w === "today") return t < now || ymd(t) === ymd(now); // started counts as today
   if (w === "tomorrow") return ymd(t) === ymd(now + 864e5);
   if (w === "weekend") {
@@ -742,6 +743,13 @@ function renderKpis() {
         ? `won ${pct(t.wins / t.graded, 0)} · return ${pct(roiTrack, 1, true)} · ${t.pending} pending`
         : `${t.pending ?? 0} pending, none settled yet`,
     ],
+    [
+      "Closing-line value",
+      t.avg_clv == null ? "–" : `${t.avg_clv > 0 ? "+" : ""}${(t.avg_clv * 100).toFixed(1)}¢`,
+      t.avg_clv == null
+        ? "no closing prices recorded yet"
+        : `avg per pick over ${t.clv_n} picks · ${pct(t.clv_beat, 0)} beat the close · below 0 means no proven edge`,
+    ],
   ];
   $("#kpis").innerHTML = k
     .map(
@@ -1139,6 +1147,32 @@ function renderSlate() {
     : `<tr><td colspan="9" class="muted">No upcoming games with Kalshi markets.</td></tr>`;
 }
 
+// Calibration: the win chance we claimed vs how often those picks actually won, pooled by edge bucket.
+function calibration(b) {
+  const by = {};
+  for (const r of b) {
+    const x = (by[r.bucket] ||= { n: 0, w: 0, fair: 0, clvN: 0, clv: 0 });
+    x.n += r.n;
+    x.w += r.wins;
+    x.fair += r.avg_fair * r.n;
+    if (r.clv != null) {
+      x.clvN += r.n;
+      x.clv += r.clv * r.n;
+    }
+  }
+  const ks = Object.keys(by).sort();
+  if (!ks.length) return "";
+  const rows = ks
+    .map((k) => {
+      const x = by[k], pr = x.fair / x.n, ac = x.w / x.n;
+      return `<tr><td>${esc(k)}</td><td class="r">${x.n}</td><td class="r">${pct(pr, 1)}</td><td class="r">${pct(ac, 1)}</td>
+      <td class="r ${ac >= pr ? "pos" : "neg"}">${pct(ac - pr, 1, true)}</td><td class="r">${x.clvN ? (x.clv / x.clvN * 100).toFixed(1) + "¢" : "–"}</td></tr>`;
+    })
+    .join("");
+  return `<div class="tablewrap"><table class="calib"><thead><tr><th>Claimed edge</th><th class="r">Graded</th><th class="r">Predicted win</th>
+    <th class="r">Actual win</th><th class="r">Actual − predicted</th><th class="r">Avg CLV</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="small muted pad">Calibration: if the model is honest, actual win rate tracks predicted. Negative gaps mean it is overconfident; CLV below 0 means Kalshi's closing price moved away from our side. Pooled across sports and markets; CLV per row is each bucket's average, weighted by graded count (approximate).</p>`;
+}
 function renderTrack() {
   const t = S.track?.total || {},
     b = S.track?.buckets || [];
@@ -1146,6 +1180,8 @@ function renderTrack() {
     <div><span>Graded</span><b>${t.graded ?? 0}</b></div>
     <div><span>Hit rate</span><b>${t.graded ? pct(t.wins / t.graded, 1) : "–"}</b></div>
     <div><span>ROI</span><b class="${(trackRoi() ?? 0) >= 0 ? "pos" : "neg"}">${pct(trackRoi(), 1, true)}</b></div>
+    <div><span>Beat the close</span><b>${t.clv_beat == null ? "–" : pct(t.clv_beat, 0)}</b></div>
+    <div><span>Avg CLV</span><b class="${(t.avg_clv ?? 0) > 0 ? "pos" : "neg"}" title="Closing price minus price paid, averaged over graded picks. Positive means we beat the market's final price.">${t.avg_clv == null ? "–" : (t.avg_clv > 0 ? "+" : "") + (t.avg_clv * 100).toFixed(1) + "¢"}</b></div>
     <div><span>Pending</span><b>${t.pending ?? 0}</b></div></div>`;
   const table = b.length
     ? `<div class="tablewrap"><table><thead><tr><th>League</th><th>Market</th><th>Edge bucket</th>
@@ -1161,7 +1197,13 @@ function renderTrack() {
       .join("")}
     </tbody></table></div>`
     : `<p class="empty">No graded picks yet. Results fill in as Kalshi settles each market.</p>`;
-  $("#track").innerHTML = head + table;
+  const held = (S.gate || []).filter((x) => x.gated);
+  const gateNote = held.length
+    ? `<p class="small muted">On hold (still priced and graded, never recommended): ${held
+        .map((x) => `${esc(String(x.league).toUpperCase())} ${esc(x.kind)} (${x.n} graded on the current model)`)
+        .join(", ")}. Each comes back at 200+ graded with closing-line value above 0 and a positive return.</p>`
+    : "";
+  $("#track").innerHTML = head + calibration(b) + table + gateNote;
 }
 
 // ---------- every game ----------
@@ -1204,7 +1246,7 @@ function boardRow(g, kind, onSlate) {
   const c = pool.reduce((a, b) => (b.best.edge > a.best.edge ? b : a));
   const b = c.best,
     cost = b.price + fee(b.price);
-  const status = onSlate.has(c.ticker) ? "pick" : b.edge > 0 ? "lean" : "pass";
+  const status = onSlate.has(c.ticker) ? "pick" : c.gated ? "pass" : b.edge > 0 ? "lean" : "pass";
   return { c, b, status, per10: cost > 0 ? (10 * b.edge) / cost : 0 };
 }
 // Verdict next to the numbers: "BET: side at price" when it passes every gate, otherwise "No bet" + why.
@@ -1212,8 +1254,9 @@ function verdict(r) {
   if (r.status === "pick")
     return `<span class="st pick">BET: ${r.b.side.toUpperCase()} at ${cents(r.b.price)}</span>`;
   const book = r.c.p_book == null ? null : r.b.side === "yes" ? r.c.p_book : 1 - r.c.p_book;
-  const why =
-    book != null && Math.abs(r.b.fair - book) > 0.08
+  const why = r.c.gated
+    ? r.c.gated
+    : book != null && Math.abs(r.b.fair - book) > 0.08
       ? "too far from Vegas to trust"
       : r.b.edge > 0
         ? "value too small"
@@ -1229,6 +1272,21 @@ function prediction(g) {
   const p = win?.p_fair != null ? ` (${pct(win.p_fair, 0)})` : "";
   return `Our call: <b>${esc(w?.abbr || w?.name || "")}</b>${p}, ${esc(g.away?.abbr || "")} ${Math.round(a)} – ${esc(g.home?.abbr || "")} ${Math.round(h)}`;
 }
+// Line-move / injury-status flags from the pipeline (sports/news.py). A hold keeps the game's picks off the slate.
+function gameFlags(g) {
+  const f = g.flags || {};
+  const out = [];
+  if (f.hold) out.push(`<span class="flag hold" title="Picks held until the news is checked">⚠ ${esc(f.hold)}</span>`);
+  if (f.unsure?.length)
+    out.push(`<span class="flag warn" title="${esc(f.unsure.join("; "))}">? ${f.unsure.length} player${f.unsure.length > 1 ? "s" : ""} questionable</span>`);
+  return out.length ? "<br>" + out.join(" ") : "";
+}
+// Top-of-book depth for the side shown, and the after-fee breakeven win chance (sports/execution.py).
+function execCell(x) {
+  if (!x) return `<span class="muted">–</span>`;
+  const d = x.depth == null ? "depth n/a" : `${Math.round(x.depth)} @ ${cents(x.price)} (${usd(x.depth_usd, 0)})`;
+  return `<small>${esc(d)}</small><br><small class="muted">BE ${pct(x.breakeven, 1)}</small>`;
+}
 function renderBoard() {
   if (!S) return;
   const onSlate = new Set(
@@ -1243,6 +1301,7 @@ function renderBoard() {
   const sideP = (p, side) => (p == null ? null : side === "yes" ? p : 1 - p);
   const rows = gs.map((g) =>
     ["winner", "spread", "total", "team_total"]
+      .filter((k) => !F.kind || F.kind === k)
       .map((k) => boardRow(g, k, onSlate))
       .filter(Boolean)
       .map((r, i) => {
@@ -1252,7 +1311,7 @@ function renderBoard() {
             : "";
         const head = i
           ? ""
-          : `<b>${esc(g.name)}</b><br><small class="muted">${esc(g.league)} · ${startsIn(g.start)}</small><br><small>${prediction(g)}</small>`;
+          : `<b>${esc(g.name)}</b><br><small class="muted">${esc(g.league)} · ${startsIn(g.start)}</small><br><small>${prediction(g)}</small>${gameFlags(g)}`;
         const tt =
           r.c.kind === "team_total"
             ? ` <small class="muted" title="Team totals are watch-only until the track record shows they profit">watch only</small>`
@@ -1263,6 +1322,7 @@ function renderBoard() {
       <td class="r">${pct(r.b.fair)}</td><td class="r">${pct(sideP(r.c.p_book, r.b.side))}</td>
       <td class="r ${r.c.p_book == null ? "muted" : r.b.fair > sideP(r.c.p_book, r.b.side) ? "pos" : "neg"}">${r.c.p_book == null ? "–" : pct(r.b.fair - sideP(r.c.p_book, r.b.side), 1, true)}</td>
       <td class="r">${cents(r.c.yes_bid)} / ${cents(r.c.yes_ask)}</td>
+      <td class="r">${execCell(r.c.exec)}</td>
       <td class="r ${r.b.edge > 0 ? "pos" : "muted"}">${pct(r.b.edge)}</td>
       <td class="r ${r.per10 > 0 ? "pos" : "muted"}">${r.per10 >= 0 ? "+" : "-"}$${Math.abs(r.per10).toFixed(2)}</td>
       <td>${verdict(r)}</td></tr>`;
@@ -1271,7 +1331,7 @@ function renderBoard() {
   );
   $("#board tbody").innerHTML =
     rows.join("") ||
-    `<tr><td colspan="9" class="muted">No upcoming games with Kalshi markets in this window.</td></tr>`;
+    `<tr><td colspan="10" class="muted">No upcoming games with Kalshi markets in this window.</td></tr>`;
 }
 $("#board").addEventListener("click", (e) => {
   const tr = e.target.closest("tr[data-t]");
@@ -1514,7 +1574,8 @@ function renderAuto() {
       <div><span>Win rate</span><b>${pct(t.win_rate, 0)}</b></div>
       <div><span>P&amp;L</span><b class="${(t.pnl ?? 0) >= 0 ? "pos" : "neg"}">${usd(t.pnl, 2)}</b></div>
       <div><span>ROI</span><b>${pct(t.roi, 1, true)}</b></div>
-      <div><span>Avg CLV</span><b title="Closing price minus price paid. Positive means we beat the market.">${t.avg_clv == null ? "–" : (t.avg_clv * 100).toFixed(1) + "¢"}</b></div>
+      <div><span>Beat the close</span><b>${t.clv_beat == null ? "–" : pct(t.clv_beat, 0)}</b></div>
+    <div><span>Avg CLV</span><b title="Closing price minus price paid. Positive means we beat the market.">${t.avg_clv == null ? "–" : (t.avg_clv * 100).toFixed(1) + "¢"}</b></div>
       <div><span>Open risk</span><b>${usd(a.open_risk, 2)}</b></div></div>
     ${curveSvg(a.curve, a.bankroll) || `<p class="empty">The equity curve starts once the first bet settles.</p>`}
     <h3 class="sub">Open positions (${(a.open || []).length})</h3>

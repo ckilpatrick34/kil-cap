@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 from .leagues import LEAGUES, League
+from .model import book_margin
 from .ratings import fit, norm_cdf
 
 TUNABLE = ("hfa", "halflife_days", "sigma_margin", "sigma_total", "w_model")
@@ -65,8 +66,7 @@ def predictions(lg: League, lam: float, games: list[dict], start_ts: float, end_
             tot = 2 * R.base + R.off[h] + R.deff[a] + R.off[a] + R.deff[h]
             out.append({"m": m, "t": tot, "am": g["home"]["score"] - g["away"]["score"],
                         "at": g["home"]["score"] + g["away"]["score"],
-                        "bm": -g["odds"]["spread_home"] if (g.get("odds") or {}).get("spread_home") is not None
-                        else None})
+                        "bm": book_margin(lg, g.get("odds"))})
     return out
 
 

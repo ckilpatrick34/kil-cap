@@ -208,11 +208,16 @@ def build(close: pd.DataFrame, volume: pd.DataFrame) -> dict:
         "signals": signals,
         "prices": last,
         "stats": {"fund": _stats(fund, rf, spy), "spy": _stats(spy, rf, spy)},
+        "stats_kind": "backtest",            # every number in stats is a historical simulation, not a track record
+        "universe_bias": {"coins": [c.replace("-USD", "") for c in COINS], "chosen": "today (hindsight)"},
         "years": _years(fund, spy),
         "curve": _sample(fund, spy, dict(dd_curve)),
         "rules": __doc__.split("Usage:")[0].strip(),
         "caveats": [
             "Backtest from mid-2015, not live results. Crypto's 2015-2021 run is unlikely to repeat.",
+            "Survivorship and hindsight bias: the crypto sleeve picks from 10 coins chosen today (" + ", ".join(
+                c.replace("-USD", "") for c in COINS) + "). Coins that were large in earlier years and later "
+            "collapsed or were delisted are not in the test, so the crypto sleeve's backtest is biased upward.",
             "Earlier research tested a futures trend sleeve; this ETF version is long-only and is what the backtest shows.",
             "Check that your broker offers each coin, and its fees, before trading.",
             "Research tool, not financial advice. It never places trades.",
@@ -241,16 +246,22 @@ def _f(x, nd: int = 4):
 
 
 def _stats(eq: pd.Series, rf: pd.Series, bench: pd.Series) -> dict:
-    """Standard fund metrics. Ratios are annualised from daily returns, net of the T-bill rate."""
+    """Standard fund metrics, annualised from daily returns, net of the T-bill rate.
+
+    The series is sampled on US trading days (crypto is forward-filled onto that calendar, so a weekend's crypto
+    move lands in Monday's return).  Annualisation therefore uses the series' own periods per calendar year
+    (observations / elapsed years) instead of a hard-coded trading-day or calendar-day count, and CAGR uses
+    elapsed calendar time.  Sharpe is mean excess return over the volatility of excess return."""
     r = eq.pct_change().dropna()
     rf = rf.reindex(r.index).fillna(0.0)
     b = bench.pct_change().reindex(r.index).fillna(0.0)
     ex = r - rf
-    yrs = len(r) / 252
-    cagr = eq.iloc[-1] ** (1 / yrs) - 1
-    vol = r.std() * math.sqrt(252)
+    yrs = max((eq.index[-1] - eq.index[0]).days / 365.25, 1 / 365.25)
+    ppy = len(r) / yrs                       # periods per year actually in the series
+    cagr = (eq.iloc[-1] / eq.iloc[0]) ** (1 / yrs) - 1
+    vol = r.std() * math.sqrt(ppy)
     down = ex[ex < 0]
-    downside = math.sqrt((down ** 2).sum() / len(ex)) * math.sqrt(252)
+    downside = math.sqrt((down ** 2).sum() / len(ex)) * math.sqrt(ppy)
     dd = eq / eq.cummax() - 1
     # longest stretch below a prior peak, in calendar days
     under, longest, start = dd < 0, 0, None
@@ -263,23 +274,25 @@ def _stats(eq: pd.Series, rf: pd.Series, bench: pd.Series) -> dict:
         longest = max(longest, (eq.index[-1] - start).days)
     m = eq.resample("ME").last().pct_change().dropna()
     beta = float(np.cov(r, b)[0, 1] / np.var(b, ddof=1)) if b.std() > 0 else 1.0
-    alpha = (ex.mean() - beta * (b - rf).mean()) * 252
+    alpha = (ex.mean() - beta * (b - rf).mean()) * ppy
     act = r - b
-    te = act.std() * math.sqrt(252)
+    te = act.std() * math.sqrt(ppy)
     ytd = eq[eq.index.year == eq.index[-1].year]
     prev = eq[eq.index.year < eq.index[-1].year]
     one_y = eq.iloc[-1] / eq[eq.index <= eq.index[-1] - pd.DateOffset(years=1)].iloc[-1] - 1
     return {"cagr": _f(cagr), "vol": _f(vol), "ratio": _f(cagr / vol),
-            "sharpe": _f(ex.mean() / r.std() * math.sqrt(252)),
-            "sortino": _f(ex.mean() * 252 / downside) if downside else None,
+            "sharpe": _f(ex.mean() / ex.std() * math.sqrt(ppy)) if ex.std() > 0 else None,
+            "sortino": _f(ex.mean() * ppy / downside) if downside else None,
             "calmar": _f(cagr / abs(dd.min())) if dd.min() < 0 else None,
             "max_dd": _f(dd.min()), "dd_now": _f(dd.iloc[-1]), "dd_days": int(longest),
             "beta": _f(beta), "alpha": _f(alpha), "corr": _f(r.corr(b)),
-            "info_ratio": _f(act.mean() * 252 / te) if te > 0 else None,
+            "info_ratio": _f(act.mean() * ppy / te) if te > 0 else None,
             "pos_months": _f((m > 0).mean()), "best_month": _f(m.max()), "worst_month": _f(m.min()),
             "var95": _f(np.percentile(r, 5)),
             "ytd": _f(ytd.iloc[-1] / (prev.iloc[-1] if len(prev) else ytd.iloc[0]) - 1),
-            "one_year": _f(one_y), "growth_of_10k": _f(10000 * eq.iloc[-1], 0)}
+            "one_year": _f(one_y), "growth_of_10k": _f(10000 * eq.iloc[-1] / eq.iloc[0], 0),
+            "periods_per_year": _f(ppy, 1), "start": eq.index[0].strftime("%Y-%m-%d"),
+            "end": eq.index[-1].strftime("%Y-%m-%d")}
 
 
 def _years(fund: pd.Series, spy: pd.Series) -> list:

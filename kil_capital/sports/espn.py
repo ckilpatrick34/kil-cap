@@ -77,11 +77,18 @@ def odds_entry(o: dict | None) -> dict | None:
     total = _f(o.get("overUnder"))
     if total is None:
         total = _f((tot.get("close") or {}).get("line") or (tot.get("open") or {}).get("line"))
+    def opened(node):
+        return ((node or {}).get("open") or {})
+
     out = {"provider": (o.get("provider") or {}).get("name"),
+           # opening lines (when ESPN has them): used only for line-move flags (sports/news.py)
+           "spread_open": _f(opened(ps).get("line")), "total_open": _f(opened(tot).get("line")),
+           "ml_home_open": american(opened(ml.get("home")).get("odds")),
+           "ml_away_open": american(opened(ml.get("away")).get("odds")),
            "ml_home": american(pick(ml.get("home")) or hto.get("moneyLine")),
            "ml_away": american(pick(ml.get("away")) or ato.get("moneyLine")),
            "spread_home": spread_home, "total": total}
-    return out if any(v is not None for k, v in out.items() if k != "provider") else None
+    return out if any(v is not None for k, v in out.items() if k != "provider" and not k.endswith("_open")) else None
 
 
 def merge_odds(*cands: dict | None) -> dict | None:
