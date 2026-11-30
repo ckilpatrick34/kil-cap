@@ -39,7 +39,7 @@
     </div>
   </section>
   <nav class="tabs" id="tabs" aria-label="Pages">
-    <a href="?" data-tab="book">The Book</a><a href="?view=board" data-tab="board">Game board</a><a href="?view=live" data-tab="live">Live <span class="count" id="liveCount"></span></a><a href="?view=ufc" data-tab="ufc">UFC <span class="count" id="ufcCount"></span></a><a href="?view=results" data-tab="results">Results</a>
+    <a href="?" data-tab="book">The Book</a><a href="?view=board" data-tab="board">Game board</a><a href="?view=live" data-tab="live">Live <span class="count" id="liveCount"></span></a><a href="?view=ufc" data-tab="ufc">UFC <span class="count" id="ufcCount"></span></a><a href="?view=results" data-tab="results">Results</a><a href="?view=research" data-tab="research" title="Research scanners and paper trackers: CBB alt-spread lag (PAPER) and NFL wind unders (SCANNER)">Scanners <span class="count" id="rsCount"></span></a>
     <a href="?view=crypto" data-tab="crypto">Crypto</a><a href="?view=ledger" data-tab="ledger">Model ledger</a>
     <a href="?view=learn" data-tab="learn">Learning log <i class="dot" id="learnDot"></i></a><a class="more" href="?view=how" data-tab="how">How it works →</a>
   </nav>
@@ -179,6 +179,11 @@
       <div id="ufc"></div></section>
   </div>
 
+  <div data-pane="research" hidden>
+    <section class="panel"><div class="phead"><h2>Research Scanners &amp; Paper Trackers</h2><span class="mode rec" title="This site never connects to an account or places orders.">RECOMMEND-ONLY</span><span class="muted small">Forward tests of the two leads that survived research. Nothing here is a live bet.</span></div>
+      <div id="research"></div></section>
+  </div>
+
   <div data-pane="crypto" hidden>
     <section class="panel">
       <div class="phead"><h2>Crypto bets</h2>
@@ -232,5 +237,6 @@
 <script src="app.js" defer></script>
 <script src="live.js" defer></script>
 <script src="ufc.js" defer></script>
+<script src="research.js" defer></script>
 </body>
 </html>

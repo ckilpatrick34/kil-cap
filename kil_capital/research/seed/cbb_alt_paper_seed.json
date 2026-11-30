@@ -1,0 +1,34 @@
+{
+ "signals": {
+  "KXNCAAMBSPREAD-26NOV30RIDCONN-CONN61|no": {
+   "key": "KXNCAAMBSPREAD-26NOV30RIDCONN-CONN61|no",
+   "ts": 1796051408.212731,
+   "espn_id": "401920687",
+   "start": "2026-11-30T23:30Z",
+   "matchup": "Rider @ UConn",
+   "event": "KXNCAAMBSPREAD-26NOV30RIDCONN",
+   "ticker": "KXNCAAMBSPREAD-26NOV30RIDCONN-CONN61",
+   "team": "UConn",
+   "team_side": "home",
+   "bet": "no",
+   "strike": 60.5,
+   "label": "UConn does NOT win by over 60.5",
+   "dk_home_spread": -44.5,
+   "mu_side": 44.5,
+   "dist_from_line": 16.0,
+   "priority": "FAR",
+   "fair": 0.9315,
+   "price": 0.87,
+   "fee_per_contract": 0.0082,
+   "edge_after_fee": 0.0533,
+   "depth_contracts": 50.0,
+   "depth_usd": 43.5,
+   "hours_to_tip": 8.33,
+   "match_score": 2.0,
+   "result": null,
+   "source": "box logger, first forward run 2026-11-30 09:10 CT"
+  }
+ },
+ "runs": [],
+ "seeded_from": "kalshi-live/research/cbb_alt_paper/signals.jsonl"
+}

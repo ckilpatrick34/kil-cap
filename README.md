@@ -126,3 +126,17 @@ kil_capital/
 tests/
 start.command
 ```
+
+## Research scanners & paper trackers (Scanners tab)
+
+Both run inside `python -m kil_capital.publish` on every dashboard build, throttle themselves, never raise, and
+never place orders or read keys. Their state lives in the persisted data dir (the `state` branch in Actions).
+
+- **CBB Alt-Spread Lag — `PAPER`** (`kil_capital/research/cbb_alt_paper.py`, every 30 min): prices each
+  `KXNCAAMBSPREAD` strike off the DraftKings spread (ESPN) with a frozen Student-t (df 17.67, scale 10.27) and logs a
+  $10 paper bet when the edge after Kalshi's taker fee is 5¢+ with $10+ at the ask. Strikes within 6 pts of the DK
+  line are `HIGH-PRIORITY`. Grades on Kalshi settlement; CLV vs the last pre-tip mid. Pass bar: 200+ graded, ROI > 0,
+  CLV > 0. Ledger: `data/cbb_alt_paper.json` (seeded from `kil_capital/research/seed/`).
+- **NFL 15+ mph Wind Unders — `SCANNER`** (`kil_capital/research/nfl_wind.py`, hourly): kickoff wind for every
+  open-air game in the next 7 days (Open-Meteo, NWS fallback) with the Kalshi `KXNFLTOTAL` Under nearest the DK
+  total: ask/bid, after-fee breakeven and top-of-book depth. State: `data/nfl_wind.json`.

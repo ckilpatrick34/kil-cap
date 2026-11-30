@@ -65,3 +65,11 @@ def order(**kw):
                 strategy_id="longshot_fade")
     base.update(kw)
     return OrderIntent(**base)
+
+
+@pytest.fixture(autouse=True)
+def _offline_research(monkeypatch):
+    """publish.build() runs the research scanners; keep every test off ESPN / Open-Meteo / Kalshi."""
+    from kil_capital.research import cbb_alt_paper, nfl_wind
+    monkeypatch.setattr(cbb_alt_paper, "run", lambda *a, **k: {"status": "PAPER", "offline": True})
+    monkeypatch.setattr(nfl_wind, "run", lambda *a, **k: {"status": "SCANNER", "offline": True})

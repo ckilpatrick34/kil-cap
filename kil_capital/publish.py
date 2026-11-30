@@ -23,6 +23,7 @@ from .core import blocklist
 from .crypto.desk import CryptoDesk
 from .autotrack import AutoTrack
 from .book import Book, candidates as book_candidates
+from .research import cbb_alt_paper, nfl_wind
 from .research.recorder import Recorder
 from .budget import FAVOURITE, LEAGUE_MAX, allocate
 from .sports import calibrate, learn, segments
@@ -180,6 +181,8 @@ def build(public, data_dir: Path, tz_name: str = SETTINGS.timezone) -> dict:
     except Exception as e:
         recorders = {"errors": [str(e)]}
         errors.append(f"recorders: {e}")
+    # Research scanners & paper trackers: record-only, throttled inside (CBB every 30 min, NFL hourly), never raise.
+    research = {"cbb_alt": cbb_alt_paper.run(public, data_dir), "nfl_wind": nfl_wind.run(public, data_dir)}
     lg = learn.load(data_dir / "learn_log.json")
     status = learn.load(data_dir / "learn_status.json")
     cal = calibrate.load(data_dir / "calibration.json")
@@ -199,6 +202,7 @@ def build(public, data_dir: Path, tz_name: str = SETTINGS.timezone) -> dict:
         "book": book.summary(),
         "ufc": {k: v for k, v in ufc.items() if k != "errors"},
         "recorders": recorders,
+        "research": research,
         "ratings_n": sports.get("ratings_n", {}),
         "errors": errors + sports.get("errors", []) + cry.get("errors", []) + ufc.get("errors", []),
     }
