@@ -6,6 +6,7 @@ Every order passes `check` on the server, so a limit cannot be skipped from the 
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import threading
@@ -99,6 +100,11 @@ SCEN = [
 def _sd(x):
     """Signed dollars: +$1,200 / −$1,200."""
     return f"{'+' if x >= 0 else '−'}${abs(x):,.0f}"
+
+
+def _seal(prev_hash, r):
+    """Hash of one finished day, chained to the day before it."""
+    return hashlib.sha256(f"{prev_hash}|{r['d']}|{r['nav']:.2f}|{r['pnl']:.2f}".encode()).hexdigest()
 
 
 class OrderError(ValueError):
@@ -252,6 +258,11 @@ class PodFund:
         if len(S["recs"]) > 1:
             r["nav"], r["pnl"], r["pods"] = nv, nv - S["recs"][-2]["nav"], pods
             r["beta"] = r["beta0"] * (spy / r["spy0"] - 1) if r.get("spy0") else 0.0
+        h = ""
+        for x in S["recs"][:-1]:                                  # every finished day is sealed once and never rewritten
+            if "h" not in x:
+                x["h"] = _seal(h, x)
+            h = x["h"]
         for p in PODS:
             st = S["st"][p["id"]]
             st["peak"] = max(st["peak"], self.pod_eq(p["id"]))
@@ -373,6 +384,32 @@ class PodFund:
         out.update(sharpe=m / sd * math.sqrt(252) if sd else 0.0, sortino=m / dsd * math.sqrt(252) if dsd else 0.0, mdd=mdd,
                    hit=sum(x > 0 for x in r) / n, best=max(r), worst=min(r), vol=sd * math.sqrt(252))
         return out
+
+    def record_check(self):
+        """Recompute the chain over finished days.  A changed NAV, P&L or date breaks every hash after it."""
+        h, n = "", 0
+        for x in self.S["recs"][:-1]:
+            if x.get("h") != _seal(h, x):
+                return {"ok": False, "sealed": n, "bad": x["d"], "head": h}
+            h, n = x["h"], n + 1
+        return {"ok": True, "sealed": n, "bad": None, "head": h}
+
+    def correlations(self, top=8):
+        """Pairwise correlation of the largest positions from real returns.  Two positions that move together in the
+        direction held (correlation times the sign of both positions above 0.8) are one bet sized twice."""
+        m = self.pos_map()
+        syms = [s for s, n in sorted(m.items(), key=lambda x: -abs(x[1])) if n and len(self.rets(s)) >= 40][:top]
+        T = min((len(self.rets(s)) for s in syms), default=0)
+
+        def corr(a, b):
+            x, y = self.rets(a)[-T:], self.rets(b)[-T:]
+            mx, my = sum(x) / T, sum(y) / T
+            sx, sy = math.sqrt(sum((v - mx) ** 2 for v in x)), math.sqrt(sum((v - my) ** 2 for v in y))
+            return sum((u - mx) * (v - my) for u, v in zip(x, y)) / (sx * sy) if sx and sy else 0.0
+        mat = [[1.0 if a == b else corr(a, b) for b in syms] for a in syms]
+        flags = [[syms[i], syms[j], mat[i][j]] for i in range(len(syms)) for j in range(i + 1, len(syms))
+                 if mat[i][j] * (1 if m[syms[i]] * m[syms[j]] > 0 else -1) > .8]
+        return {"syms": syms, "m": mat, "flags": flags, "dir": {s: "long" if m[s] > 0 else "short" for s in syms}}
 
     def pod_sharpe(self, p):
         R = self.S["recs"]
@@ -565,9 +602,16 @@ class PodFund:
                                        "entry": self.px[sym], "target": target, "stop": stop, "conv": conv, "status": "Pitched"})
             self._save()
 
-    def idea_action(self, iid, action):
+    def idea_action(self, iid, action, lesson=""):
         with self._lock:
             new = {"approve": "Approved", "pass": "Passed", "close": "Closed", "live": "Live"}.get(action)
+            if action == "close":
+                i = next((x for x in self.S["ideas"] if x["id"] == iid), None)
+                lesson = str(lesson or "").strip()[:300]
+                if i and (i.get("real") or i.get("cost")) and not lesson:
+                    raise OrderError("Write one line on what this trade taught you before closing the pitch.")
+                if i and lesson:
+                    i["lesson"] = lesson
             if action == "delete":
                 self.S["ideas"] = [i for i in self.S["ideas"] if i["id"] != iid]
             elif new:
@@ -733,7 +777,8 @@ class PodFund:
                 "top": sorted(m.items(), key=lambda x: -abs(x[1]))[:8],
                 "liq": sorted(((s, abs(n) / (.2 * self.adv[s])) for s, n in m.items() if self.adv.get(s)), key=lambda x: -x[1])[:6],
                 "recs": [{"d": x["d"], "nav": x["nav"], "pnl": x["pnl"], "beta": x["beta"]} for x in R],
-                "ideas": [self._idea_view(i) for i in S["ideas"]], "scorecard": self.scorecard(), "months": self.months(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
+                "ideas": [self._idea_view(i) for i in S["ideas"]], "scorecard": self.scorecard(), "months": self.months(),
+                "record": self.record_check(), "corr": self.correlations(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
                 "alerts": self._alerts(pods), "gates": gates, "fees": {"mgmt": mg, "inc": inc, "net": nv - START - mg - inc},
                 "symbols": [{"sym": s, "name": U[s][1]} for s in SYMS if s in self.px]}
 

@@ -180,7 +180,10 @@ def test_pitch_keeps_its_own_result_and_scorecard(fund):
     fund.submit(order(side="Sell", idea=iid))
     idea = fund.snapshot()["ideas"][0]
     assert idea["held"] == 0 and 9_900 < idea["pnl"] < 10_000           # ~$10 a share on 1,000, less costs
-    fund.idea_action(iid, "close")
+    with pytest.raises(OrderError):
+        fund.idea_action(iid, "close")                                  # a traded pitch cannot close without a lesson
+    fund.idea_action(iid, "close", "sold too early")
+    assert fund.S["ideas"][0]["lesson"] == "sold too early"
     sc = fund.scorecard()
     assert sc["all"] == {"n": 1, "wins": 1, "pnl": pytest.approx(idea["pnl"]), "avg": pytest.approx(idea["pnl"])}
     assert sc["by_conv"][4]["n"] == 1 and sc["by_conv"][3]["n"] == 0
@@ -194,6 +197,32 @@ def test_monthly_returns_compound(fund):
         fund.refresh()
     m = fund.months()
     assert [x["m"] for x in m] == ["2026-12"] and m[0]["ret"] == pytest.approx(fund.nav() / fund.S["recs"][0]["nav"] - 1, rel=1e-9)
+
+
+def test_record_is_sealed_and_tampering_is_caught(fund):
+    fund.submit(order(qty=5000))
+    for day, px in ((1, 102.0), (2, 101.0), (5, 103.0)):
+        fund.clock.t = OPEN + day * 86400
+        fund.source.last["AAPL"] = px
+        fund.refresh()
+    r = fund.record_check()
+    assert r["ok"] and r["sealed"] == 3 and len(r["head"]) == 64
+    fund.S["recs"][1]["nav"] += 50_000                                  # someone improves an old day
+    bad = fund.record_check()
+    assert not bad["ok"] and bad["bad"] == fund.S["recs"][1]["d"]
+
+
+def test_correlated_positions_are_flagged_as_one_bet(fund):
+    fund.source.close["TLT"] = [100.0 * (1.0 if i % 2 else 1.01) for i in range(60)]     # moves exactly against the rest
+    fund.refresh()
+    fund.submit(order())                                                # long AAPL
+    fund.submit(order(sym="MSFT"))                                      # long MSFT: same moves, same direction
+    fund.submit(order(sym="TLT", pod="macro"))                          # long TLT: opposite moves, a hedge
+    c = fund.correlations()
+    pairs = {(a, b) for a, b, _ in c["flags"]}
+    assert pairs == {("AAPL", "MSFT")}
+    fund.submit(order(sym="TLT", pod="macro", side="Sell", qty=2000))   # now short TLT: it falls when the others fall
+    assert len(fund.correlations()["flags"]) == 3
 
 
 def test_capital_cannot_exceed_the_fund(fund):

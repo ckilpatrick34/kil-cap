@@ -55,6 +55,7 @@ class IdeaIn(BaseModel):
 class IdeaActIn(BaseModel):
     id: int
     action: str = Field(max_length=10)
+    lesson: str = Field(default="", max_length=300)
 
 
 class RestrictIn(BaseModel):
@@ -130,7 +131,7 @@ def register(app, fund: PodFund, token: str, audit=None, autorefresh: bool = Fal
 
     @app.post("/api/pods/idea/act")
     def pods_idea_act(b: IdeaActIn):
-        return run("idea." + b.action, {"id": b.id}, lambda: app.state.pods.idea_action(b.id, b.action))
+        return run("idea." + b.action, {"id": b.id}, lambda: app.state.pods.idea_action(b.id, b.action, b.lesson))
 
     @app.post("/api/pods/restrict")
     def pods_restrict(b: RestrictIn):

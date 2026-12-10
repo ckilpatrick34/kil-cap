@@ -169,6 +169,10 @@ market-impact cost.
 - **Fitted beta:** market beta per symbol is the slope of its daily returns on SPY's over the last 250 trading days.
 - **Pitch results:** trades loaded from a pitch are tracked against it, so each pitch shows its own P&L. Closed
   pitches feed a scorecard by conviction level, and Performance shows a monthly returns table.
+- **Sealed record:** each finished day is hashed together with the day before it, so an edited NAV breaks the chain.
+  Performance shows whether the record verifies and the latest seal.
+- **Correlation:** Risk shows pairwise correlation of the largest positions and flags pairs that act as one bet.
+- **Lessons:** a traded pitch cannot be closed without a one-line lesson, which is kept with it.
 - **Daily report:** the Daily report tab shows the end-of-day note; a copy is saved to `data/pod_reports/` once a day
   after the 4pm close. While the Terminal runs, the book is re-marked every minute even with the page closed.
 
