@@ -15,6 +15,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .strategies import BY_ID, GATE, STRATEGIES
+
 START = 10_000_000.0
 FIRM_GROSS_X = 4.0
 SOFT, HARD = -0.05, -0.10          # pod drawdown from high-water mark: halve limits / lock
@@ -107,6 +109,13 @@ def _seal(prev_hash, r):
     return hashlib.sha256(f"{prev_hash}|{r['d']}|{r['nav']:.2f}|{r['pnl']:.2f}".encode()).hexdigest()
 
 
+def _backtests():
+    try:
+        return json.loads((Path(__file__).resolve().parent / "backtest_results.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
 class OrderError(ValueError):
     pass
 
@@ -141,8 +150,9 @@ class YahooSource:
 
 
 class PodFund:
-    def __init__(self, path, source=None, linked=None, refresh_s=60, clock=time.time):
+    def __init__(self, path, source=None, linked=None, refresh_s=60, clock=time.time, backtests=None):
         self.path, self.source, self.linked = Path(path), source or YahooSource(), linked
+        self.bt = _backtests() if backtests is None else backtests
         self.refresh_s, self.clock = refresh_s, clock
         self._lock = threading.RLock()
         self.px, self.hist, self.adv, self.dates = {}, {}, {}, []
@@ -153,7 +163,7 @@ class PodFund:
     def _blank(self):
         return {"v": 1, "pos": {p["id"]: {} for p in PODS},
                 "st": {p["id"]: {"cap": p["cap"], "real": 0.0, "fees": 0.0, "peak": p["cap"], "last": "ok"} for p in PODS},
-                "orders": [], "fills": [], "clear": [], "recs": [], "ideas": [], "restricted": [], "mnpi": [], "log": [], "oid": 1}
+                "orders": [], "fills": [], "clear": [], "recs": [], "ideas": [], "restricted": [], "mnpi": [], "log": [], "oid": 1, "auto": {}}
 
     def _load(self):
         try:
@@ -199,6 +209,7 @@ class PodFund:
                 if not self.px:
                     return
             self._roll()
+            self._autopilot()
             self._save()
 
     def _today(self):
@@ -492,31 +503,34 @@ class PodFund:
     def submit(self, raw):
         with self._lock:
             self.refresh()
-            o = self._clean(raw)
-            r = self.check(o)
-            S = self.S
-            o["id"], o["t"] = S["oid"], self._stamp()
-            S["oid"] += 1
-            fails = [x["n"] for x in r["c"] if not x["ok"]]
-            S["clear"].insert(0, {k: o[k] for k in ("id", "t", "pod", "sym", "side", "qty", "type")} | {"ok": r["ok"], "fails": fails})
-            del S["clear"][300:]
-            if not r["ok"]:
-                self._save()
-                return {"ok": False, "message": "Order blocked: " + ", ".join(fails), "checks": r["c"]}
-            if o["type"] == "Market" and self.can_fill(o["sym"]):
-                self._fill(o, self._slip(o))
-                msg = f"Filled: {o['side']} {o['qty']:g} {o['sym']} at {S['fills'][0]['px']:,.2f}"
-            elif o["type"] == "Market":
-                o["status"], o["queued"] = "Working", True
-                S["orders"].insert(0, o)
-                msg = f"The stock market is closed. {o['side']} {o['qty']:g} {o['sym']} is queued and fills at the next open."
-            else:
-                o["status"] = "Working"
-                S["orders"].insert(0, o)
-                msg = f"Limit order working: {o['side']} {o['qty']:g} {o['sym']} at {o['limit']:,.2f}"
-            self._roll()
+            return self._submit(raw)
+
+    def _submit(self, raw):
+        o = self._clean(raw)
+        r = self.check(o)
+        S = self.S
+        o["id"], o["t"] = S["oid"], self._stamp()
+        S["oid"] += 1
+        fails = [x["n"] for x in r["c"] if not x["ok"]]
+        S["clear"].insert(0, {k: o[k] for k in ("id", "t", "pod", "sym", "side", "qty", "type")} | {"ok": r["ok"], "fails": fails})
+        del S["clear"][300:]
+        if not r["ok"]:
             self._save()
-            return {"ok": True, "message": msg, "checks": r["c"]}
+            return {"ok": False, "message": "Order blocked: " + ", ".join(fails), "checks": r["c"]}
+        if o["type"] == "Market" and self.can_fill(o["sym"]):
+            self._fill(o, self._slip(o))
+            msg = f"Filled: {o['side']} {o['qty']:g} {o['sym']} at {S['fills'][0]['px']:,.2f}"
+        elif o["type"] == "Market":
+            o["status"], o["queued"] = "Working", True
+            S["orders"].insert(0, o)
+            msg = f"The stock market is closed. {o['side']} {o['qty']:g} {o['sym']} is queued and fills at the next open."
+        else:
+            o["status"] = "Working"
+            S["orders"].insert(0, o)
+            msg = f"Limit order working: {o['side']} {o['qty']:g} {o['sym']} at {o['limit']:,.2f}"
+        self._roll()
+        self._save()
+        return {"ok": True, "message": msg, "checks": r["c"]}
 
     def _fill(self, o, px):
         sgn, ps, st = (1 if o["side"] == "Buy" else -1), self.S["pos"][o["pod"]], self.S["st"][o["pod"]]
@@ -552,6 +566,66 @@ class PodFund:
                                    "qty": o["qty"], "px": px, "fee": fee, "note": o.get("note", "")})
         del self.S["fills"][300:]
         o["status"] = "Filled"
+
+    # ---- strategies: rules that run a pod on their own, through the same checks as a person ----
+    def _passed(self, sid):
+        return bool(self.bt.get("strategies", {}).get(sid, {}).get("passed"))
+
+    def set_strategy(self, sid, on):
+        with self._lock:
+            st = BY_ID.get(sid)
+            if not st:
+                raise OrderError("Unknown strategy.")
+            if on and not self._passed(sid):
+                raise OrderError(f"{st['name']} did not pass its backtest, so it cannot be switched on.")
+            self.S["auto"][sid] = {"on": bool(on), "last": self.S["auto"].get(sid, {}).get("last")}
+            self.S["log"].insert(0, {"t": self._stamp(), "x": f"Strategy {st['name']} switched {'on' if on else 'off'} for {POD[st['pod']]['name']}"})
+            self.refresh(force=True)
+            self._save()
+
+    def _targets(self, st):
+        """Dollar target per symbol for a strategy, from the same function the backtest ran."""
+        eq = self.pod_eq(st["pod"])
+        cut = -1 if self.dates and self.dates[-1] >= self._today() else None      # today's bar is replaced by the live price
+        hist = {s: self.hist[s][:cut] + [self.px[s]] for s in st["universe"] if s in self.hist and s in self.px}
+        return {s: w * eq for s, w in st["fn"](hist).items() if s in hist}
+
+    def _autopilot(self):
+        """Once a week or month, while the stock market is open, trade each switched-on strategy to its targets.
+        Every order goes through check() like a person's order; a blocked order stays blocked."""
+        if not self.market_open():
+            return
+        d = datetime.fromtimestamp(self.clock(), NY)
+        for st in STRATEGIES:
+            a = self.S["auto"].get(st["id"])
+            key = "%d-W%02d" % d.isocalendar()[:2] if st["period"] == "weekly" else d.strftime("%Y-%m")
+            if not a or not a.get("on") or a.get("last") == key or not self._passed(st["id"]):
+                continue
+            a["last"] = key
+            eq, pos, orders = self.pod_eq(st["pod"]), self.S["pos"][st["pod"]], []
+            for s, tgt in self._targets(st).items():
+                cur = pos.get(s, {"q": 0.0})["q"]
+                dq = tgt / self.px[s] - cur
+                dq = round(dq, 4) if U[s][2] == "CRYPTO" else float(int(dq))
+                if dq and (tgt == 0 or abs(dq * self.px[s]) >= .005 * eq):     # skip trades too small to matter
+                    orders.append((dq * self.px[s], s, dq))
+            done = blocked = 0
+            for _, s, dq in sorted(orders):                        # sells first, so buys have room under the limits
+                r = self._submit({"pod": st["pod"], "sym": s, "side": "Buy" if dq > 0 else "Sell", "qty": abs(dq),
+                                  "type": "Market", "note": f"auto: {st['name']}"})
+                done, blocked = done + r["ok"], blocked + (not r["ok"])
+            self.S["log"].insert(0, {"t": self._stamp(), "x": f"{st['name']} rebalanced {POD[st['pod']]['name']}: {done} orders filled"
+                                     + (f", {blocked} blocked by the checks" if blocked else "")})
+
+    def _strategy_view(self):
+        out = []
+        for st in STRATEGIES:
+            a, bt = self.S["auto"].get(st["id"], {}), self.bt.get("strategies", {}).get(st["id"])
+            eq = self.pod_eq(st["pod"]) or 1.0
+            out.append({"id": st["id"], "name": st["name"], "pod": st["pod"], "pod_name": POD[st["pod"]]["name"], "rule": st["rule"],
+                        "period": st["period"], "on": bool(a.get("on")), "last": a.get("last"), "passed": self._passed(st["id"]), "bt": bt,
+                        "targets": sorted(((s, v / eq) for s, v in self._targets(st).items() if v), key=lambda x: -x[1])})
+        return {"list": out, "gate": GATE, "from": self.bt.get("from"), "to": self.bt.get("to"), "spy": self.bt.get("spy")}
 
     def cancel(self, oid):
         with self._lock:
@@ -759,13 +833,14 @@ class PodFund:
             mg = sum(x["nav"] * .02 / 252 for x in R)
             inc = max(0.0, nv - START - mg) * .2
             live = {(i["pod"], i["sym"]) for i in S["ideas"] if i["status"] in ("Live", "Approved")}
+            live |= {(st["pod"], s) for st in STRATEGIES if S["auto"].get(st["id"], {}).get("on") for s in st["universe"]}
             orphans = sum((p["id"], s) not in live for p in PODS for s in S["pos"][p["id"]])
             locked = sum(p["status"] == "locked" for p in pods)
             gates = [["Six months of paper record (126 trading days)", st["n"] >= 126, f"{st['n']} of 126 days"],
                      ["Sharpe ratio above 1.0", st["n"] >= 126 and st["sharpe"] >= 1, f"{st['sharpe']:.2f}"],
                      ["Max drawdown smaller than 10%", st["mdd"] > -.10, f"{st['mdd']:.1%}"],
                      ["No pod currently locked", not locked, f"{locked} locked"],
-                     ["Every live position has a written pitch", orphans == 0, f"{orphans} positions without a pitch"],
+                     ["Every live position has a written pitch or a tested strategy", orphans == 0, f"{orphans} positions without one"],
                      ["Every order pre-cleared", True, "Enforced on the server"]]
             return {
                 "ready": True, "asof": self._stamp(), "market_open": self.market_open(), "source": self.source.name, "error": self.error, "price_age_s": int(self.clock() - self.last_ok),
@@ -778,7 +853,7 @@ class PodFund:
                 "liq": sorted(((s, abs(n) / (.2 * self.adv[s])) for s, n in m.items() if self.adv.get(s)), key=lambda x: -x[1])[:6],
                 "recs": [{"d": x["d"], "nav": x["nav"], "pnl": x["pnl"], "beta": x["beta"]} for x in R],
                 "ideas": [self._idea_view(i) for i in S["ideas"]], "scorecard": self.scorecard(), "months": self.months(),
-                "record": self.record_check(), "corr": self.correlations(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
+                "record": self.record_check(), "corr": self.correlations(), "strategies": self._strategy_view(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
                 "alerts": self._alerts(pods), "gates": gates, "fees": {"mgmt": mg, "inc": inc, "net": nv - START - mg - inc},
                 "symbols": [{"sym": s, "name": U[s][1]} for s in SYMS if s in self.px]}
 

@@ -177,6 +177,12 @@ market-impact cost.
   after the 4pm close. While the Terminal runs, the book is re-marked every minute even with the page closed.
 
 See `docs/PATH_TO_A_REAL_FUND.md` for the sourced checklist from paper fund to a fund that takes outside money.
+- **Strategies.** Rules that run a pod without you placing each order (the Strategies page). Each rule is one
+  function used by both the backtest and the live fund. `python -m kil_capital.pods.backtest` tests them on real
+  prices since 2015 against a pass mark fixed in advance and writes [`reports/PODS_BACKTEST.md`](reports/PODS_BACKTEST.md).
+  A rule that failed cannot be switched on. A rule that passed stays off until you switch it on, then rebalances
+  its pod once a week or month while the stock market is open, and every order it sends goes through the same
+  pre-trade checks as yours. Today: trend following passed (runs Global macro); stock momentum failed.
 
 Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
 (page). State: `data/pods.json`. Tests: `tests/test_pods.py`.

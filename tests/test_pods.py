@@ -286,3 +286,70 @@ def test_pod_fund_adds_no_broker(client):
     assert T.venue is None and c.get("/api/status").json()["mode"] == "RECOMMEND-ONLY"
     for word in ("api_key", "secret", "alpaca", "authorization", "os.environ"):
         assert word not in src.lower(), word
+
+
+# ---- strategies: tested rules that run a pod on their own ------------------------------------
+PASSED = {"strategies": {"trend": {"passed": True}, "momentum": {"passed": False}}}
+
+
+class TrendSource(FakeSource):
+    """260 days: SPY and GLD rise every day (above their 200-day average), everything else is flat."""
+    def __init__(self, clock=None):
+        super().__init__(clock)
+        self.dates = [f"d{i:03d}" for i in range(260)]
+        self.close = {s: [100.0 + (i * (.1 + .02 * (i % 2)) if s in ("SPY", "GLD") else -.5 * (i % 2)) for i in range(260)] for s in SYMS}
+        self.last = {s: self.close[s][-1] for s in SYMS}
+
+
+@pytest.fixture
+def auto(tmp_path):
+    clock = Clock()
+    f = PodFund(tmp_path / "pods.json", source=TrendSource(clock), refresh_s=0, clock=clock, backtests=PASSED)
+    f.refresh()
+    return f
+
+
+def test_strategies_are_off_until_switched_on(auto):
+    auto.refresh(force=True)
+    assert auto.S["fills"] == [] and not any(x["on"] for x in auto.snapshot()["strategies"]["list"])
+
+
+def test_a_strategy_that_failed_its_backtest_cannot_be_switched_on(auto):
+    with pytest.raises(OrderError):
+        auto.set_strategy("momentum", True)
+    assert not auto.S["auto"].get("momentum", {}).get("on")
+
+
+def test_passing_strategy_trades_the_pod_to_its_targets_once_per_period(auto):
+    auto.set_strategy("trend", True)
+    pos = auto.S["pos"]["macro"]
+    assert set(pos) == {"SPY", "GLD"}                               # only the two markets in an uptrend are held
+    cap = auto.S["st"]["macro"]["cap"]
+    for s in pos:
+        assert pos[s]["q"] * auto.px[s] == pytest.approx(.30 * cap, rel=.02)    # capped at 30% each, the rest is cash
+    assert all(c["ok"] for c in auto.S["clear"]) and all(f["note"].startswith("auto:") for f in auto.S["fills"])
+    n = len(auto.S["fills"])
+    auto.refresh(force=True)
+    assert len(auto.S["fills"]) == n                                # same week: no second rebalance
+    auto.source.last["GLD"] = 50.0                                  # gold falls below its average; next week it is sold
+    auto.clock.t += 7 * 86400
+    auto.refresh(force=True)
+    assert "GLD" not in auto.S["pos"]["macro"] and "SPY" in auto.S["pos"]["macro"]
+    assert auto.snapshot()["gates"][4][1]                           # strategy positions count as having a written rule
+
+
+def test_strategy_orders_obey_the_restricted_list_and_wait_for_the_open(auto):
+    auto.restrict("SPY", "test")
+    auto.clock.t += 12 * 3600                                       # 11pm: market shut, nothing trades
+    auto.set_strategy("trend", True)
+    assert auto.S["fills"] == []
+    auto.clock.t += 12 * 3600
+    auto.refresh(force=True)
+    assert set(auto.S["pos"]["macro"]) == {"GLD"} and any(not c["ok"] and c["sym"] == "SPY" for c in auto.S["clear"])
+
+
+def test_strategy_switch_over_http(client):
+    c, _ = client
+    assert c.post("/api/pods/strategy", json={"id": "trend", "on": True}).status_code == 403
+    r = c.post("/api/pods/strategy", json={"id": "momentum", "on": True}, headers={"X-Kil-Token": "tok"})
+    assert r.status_code == 400 and "did not pass" in r.json()["detail"]

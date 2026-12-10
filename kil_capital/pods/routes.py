@@ -52,6 +52,11 @@ class IdeaIn(BaseModel):
     conv: int = Field(default=3, ge=1, le=5)
 
 
+class StrategyIn(BaseModel):
+    id: str = Field(max_length=20)
+    on: bool
+
+
 class IdeaActIn(BaseModel):
     id: int
     action: str = Field(max_length=10)
@@ -132,6 +137,10 @@ def register(app, fund: PodFund, token: str, audit=None, autorefresh: bool = Fal
     @app.post("/api/pods/idea/act")
     def pods_idea_act(b: IdeaActIn):
         return run("idea." + b.action, {"id": b.id}, lambda: app.state.pods.idea_action(b.id, b.action, b.lesson))
+
+    @app.post("/api/pods/strategy")
+    def pods_strategy(b: StrategyIn):
+        return run("strategy", b.model_dump(), lambda: app.state.pods.set_strategy(b.id, b.on))
 
     @app.post("/api/pods/restrict")
     def pods_restrict(b: RestrictIn):
