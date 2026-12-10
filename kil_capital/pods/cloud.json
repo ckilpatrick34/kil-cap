@@ -1,0 +1,4 @@
+{
+  "strategies": ["trend"],
+  "allocate_monthly": true
+}

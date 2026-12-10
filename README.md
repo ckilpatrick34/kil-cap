@@ -182,7 +182,20 @@ See `docs/PATH_TO_A_REAL_FUND.md` for the sourced checklist from paper fund to a
   prices since 2015 against a pass mark fixed in advance and writes [`reports/PODS_BACKTEST.md`](reports/PODS_BACKTEST.md).
   A rule that failed cannot be switched on. A rule that passed stays off until you switch it on, then rebalances
   its pod once a week or month while the stock market is open, and every order it sends goes through the same
-  pre-trade checks as yours. Today: trend following passed (runs Global macro); stock momentum failed.
+  pre-trade checks as yours. Five rules have been tested; only trend following passed (it runs Global macro).
+  The backtest trades one day after each signal and charges trading costs, borrow on shorts and interest on
+  borrowed money. Once a rule is on, the page compares the pod's live result with what the tested rule says the
+  same days should have returned.
+- **Runs without you.** The `pods-daily` workflow runs `python -m kil_capital.pods.daily` four times each trading
+  day: it marks the book, lets switched-on rules rebalance, and saves the book and the day's report to the
+  `pods-data` branch. That cloud book is the official paper record. Which rules it switches on is set in
+  [`kil_capital/pods/cloud.json`](kil_capital/pods/cloud.json). The book you open at `/pods` on your own machine
+  is a separate practice book.
+- **Capital by rule.** After 20 trading days of record, each pod's capital is scaled between half and one and a
+  half times its starting amount by its Sharpe ratio, and halved again if it is locked. The cloud book applies
+  this monthly; the Pods page shows the numbers and has a button to apply it.
+- **Alerts.** When a stop is hit, an order is blocked or the price feed fails, the cloud run opens a GitHub
+  issue, which GitHub sends to your phone and email. Each alert is sent once.
 
 Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
 (page). State: `data/pods.json`. Tests: `tests/test_pods.py`.

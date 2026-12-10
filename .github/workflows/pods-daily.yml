@@ -1,0 +1,59 @@
+# Kil Capital pod fund: run the paper book on trading days so the record builds without anyone's computer.
+# The book lives on the `pods-data` branch (pods.json, daily reports).  New alerts open a GitHub issue,
+# which GitHub sends to the repo owner's phone and email.
+# PAPER ONLY: reads public prices from Yahoo Finance; no brokerage account, no keys, no orders.
+name: pods-daily
+
+on:
+  schedule:
+    - cron: "5 15 * * 1-5" # market hours in New York, winter and summer time alike
+    - cron: "35 17 * * 1-5"
+    - cron: "45 19 * * 1-5"
+    - cron: "25 21 * * 1-5" # after the close: final marks and the day's report
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: pods-daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Fetch the book
+        run: |
+          url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git clone -q --depth 1 --branch pods-data "$url" book || (mkdir book && cd book && git init -q -b pods-data)
+
+      - name: Run the fund
+        run: python -m kil_capital.pods.daily book || (sleep 60 && python -m kil_capital.pods.daily book)
+
+      - name: Alert
+        run: |
+          if [ -f book/alerts.md ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Pod fund alert $(date -u +%F)" --body-file book/alerts.md
+            rm book/alerts.md
+          fi
+
+      - name: Save the book
+        run: |
+          cd book
+          git add -A
+          git -c user.name=kil-bot -c user.email=kil-bot@users.noreply.github.com commit -qm "pods $(date -u +%FT%TZ)" || exit 0
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:pods-data

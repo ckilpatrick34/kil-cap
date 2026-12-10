@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .strategies import BY_ID, GATE, STRATEGIES
+from .strategies import BY_ID, GATE, STRATEGIES, simulate
 
 START = 10_000_000.0
 FIRM_GROSS_X = 4.0
@@ -578,7 +578,7 @@ class PodFund:
                 raise OrderError("Unknown strategy.")
             if on and not self._passed(sid):
                 raise OrderError(f"{st['name']} did not pass its backtest, so it cannot be switched on.")
-            self.S["auto"][sid] = {"on": bool(on), "last": self.S["auto"].get(sid, {}).get("last")}
+            self.S["auto"][sid] = {"on": bool(on), "last": self.S["auto"].get(sid, {}).get("last"), "since": self._today() if on else None}
             self.S["log"].insert(0, {"t": self._stamp(), "x": f"Strategy {st['name']} switched {'on' if on else 'off'} for {POD[st['pod']]['name']}"})
             self.refresh(force=True)
             self._save()
@@ -617,13 +617,64 @@ class PodFund:
             self.S["log"].insert(0, {"t": self._stamp(), "x": f"{st['name']} rebalanced {POD[st['pod']]['name']}: {done} orders filled"
                                      + (f", {blocked} blocked by the checks" if blocked else "")})
 
+    def _tracking(self, st, a):
+        """Live result against what the tested rule says the same days should have returned (up to the last 30)."""
+        if not a.get("on") or not a.get("since") or len(self.dates) < 40:
+            return None
+        start = max(a["since"], self.dates[-30])
+        n = len(self.dates)
+        close = {s: [None] * (n - len(self.hist[s])) + list(self.hist[s]) for s in st["universe"] if s in self.hist}
+        if len(close) < len(st["universe"]):
+            return None
+        sim = simulate(st, self.dates, close, {s: U[s][2] for s in close}, start=start)
+        R = [r for r in self.S["recs"] if r["d"] >= start and st["pod"] in (r.get("pods") or {})]
+        if len(sim) < 6 or len(R) < 6:
+            return {"days": min(len(sim), len(R)), "ready": False}
+        cap = self.S["st"][st["pod"]]["cap"] or 1.0
+        live, tested = (R[-1]["pods"][st["pod"]] - R[0]["pods"][st["pod"]]) / cap, sim[-1][1] / sim[0][1] - 1
+        return {"days": len(R), "ready": True, "live": live, "tested": tested, "gap": live - tested}
+
+    # ---- capital by rule ----------------------------------------------------------------------
+    def allocation(self):
+        """Suggested capital per pod: its starting capital, scaled up to 1.5x for a good record and down to 0.5x for
+        a bad one (by Sharpe ratio), halved again if the pod is locked.  Needs 20 days of record before it moves anything."""
+        n = len(self.S["recs"]) - 1
+        rows, tot = [], 0.0
+        for p in PODS:
+            cur, sh, status = self.S["st"][p["id"]]["cap"], self.pod_sharpe(p["id"]), self.status(p["id"])
+            traded = any((r.get("pods") or {}).get(p["id"]) for r in self.S["recs"])
+            if n < 20 or not traded:
+                tgt, why = cur, f"needs 20 days of record ({max(n, 0)} so far)" if n < 20 else "has not traded, so it keeps what it has"
+            else:
+                k = max(.5, min(1.5, 1 + .25 * sh)) * (.5 if status == "locked" else 1.0)
+                tgt, why = p["cap"] * k, f"Sharpe {sh:.2f}" + (", locked at its stop" if status == "locked" else "")
+            rows.append({"pod": p["id"], "name": p["name"], "cap": cur, "target": tgt, "why": why})
+            tot += tgt
+        for r in rows:
+            r["target"] = round(r["target"] * min(1.0, START / tot) if tot else 0.0, -3)
+        return {"ready": n >= 20, "rows": rows, "last": self.S.get("alloc_last")}
+
+    def apply_allocation(self):
+        with self._lock:
+            a = self.allocation()
+            if not a["ready"]:
+                raise OrderError("Capital moves by rule only after 20 trading days of record.")
+            for r in a["rows"]:
+                st = self.S["st"][r["pod"]]
+                if abs(r["target"] - st["cap"]) >= 1000:
+                    self.S["log"].insert(0, {"t": self._stamp(), "x": f"Capital rule: {r['name']} from ${st['cap']:,.0f} to ${r['target']:,.0f} ({r['why']})"})
+                    st["peak"] += r["target"] - st["cap"]
+                    st["cap"] = r["target"]
+            self.S["alloc_last"] = self._today()
+            self._save()
+
     def _strategy_view(self):
         out = []
         for st in STRATEGIES:
             a, bt = self.S["auto"].get(st["id"], {}), self.bt.get("strategies", {}).get(st["id"])
             eq = self.pod_eq(st["pod"]) or 1.0
             out.append({"id": st["id"], "name": st["name"], "pod": st["pod"], "pod_name": POD[st["pod"]]["name"], "rule": st["rule"],
-                        "period": st["period"], "on": bool(a.get("on")), "last": a.get("last"), "passed": self._passed(st["id"]), "bt": bt,
+                        "period": st["period"], "on": bool(a.get("on")), "last": a.get("last"), "passed": self._passed(st["id"]), "bt": bt, "track": self._tracking(st, a),
                         "targets": sorted(((s, v / eq) for s, v in self._targets(st).items() if v), key=lambda x: -x[1])})
         return {"list": out, "gate": GATE, "from": self.bt.get("from"), "to": self.bt.get("to"), "spy": self.bt.get("spy")}
 
@@ -853,7 +904,7 @@ class PodFund:
                 "liq": sorted(((s, abs(n) / (.2 * self.adv[s])) for s, n in m.items() if self.adv.get(s)), key=lambda x: -x[1])[:6],
                 "recs": [{"d": x["d"], "nav": x["nav"], "pnl": x["pnl"], "beta": x["beta"]} for x in R],
                 "ideas": [self._idea_view(i) for i in S["ideas"]], "scorecard": self.scorecard(), "months": self.months(),
-                "record": self.record_check(), "corr": self.correlations(), "strategies": self._strategy_view(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
+                "record": self.record_check(), "corr": self.correlations(), "strategies": self._strategy_view(), "allocation": self.allocation(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
                 "alerts": self._alerts(pods), "gates": gates, "fees": {"mgmt": mg, "inc": inc, "net": nv - START - mg - inc},
                 "symbols": [{"sym": s, "name": U[s][1]} for s in SYMS if s in self.px]}
 
