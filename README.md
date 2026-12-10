@@ -140,3 +140,49 @@ never place orders or read keys. Their state lives in the persisted data dir (th
 - **NFL 15+ mph Wind Unders — `SCANNER`** (`kil_capital/research/nfl_wind.py`, hourly): kickoff wind for every
   open-air game in the next 7 days (Open-Meteo, NWS fallback) with the Kalshi `KXNFLTOTAL` Under nearest the DK
   total: ask/bid, after-fee breakeven and top-of-book depth. State: `data/nfl_wind.json`.
+
+## Pod fund (`/pods`): a multi-pod paper fund on real prices
+
+Open **http://127.0.0.1:8000/pods** (or the "Pod fund" link in the Terminal). It runs Kil Capital the way a
+multi-manager fund is run, with $10M of **paper money** marked to real prices.
+
+**Paper only.** Like the rest of the Terminal it connects to no brokerage, holds no keys and sends no orders.
+Prices are read from Yahoo Finance (they may be delayed); fills are modelled as the last price plus a spread and a
+market-impact cost.
+
+- **Pods:** six trading pods (principal book, fundamental long/short, event, macro, quant, volatility), each with its
+  own capital and limits. The Kalshi paper book from the Paper book tab shows as a seventh, read-only pod.
+- **Pre-trade checks, on the server:** restricted list, pod status, single-name limit, pod gross and net, pod value at
+  risk, firm gross, liquidity, and limit-price sanity. A failed check blocks the order and is written to the
+  pre-clearance log and the hash-chained audit.
+- **Stops:** a pod 5% below its high-water mark has every limit halved; at 10% it is locked to risk-reducing orders
+  until the principal reinstates it.
+- **Risk:** historical value at risk from the last 250 real trading days, sector and factor exposure, six stress
+  scenarios, concentration and days-to-exit. Non-market factor loadings and the scenarios are hand-set estimates.
+- **Idea pipeline, performance (alpha vs beta), compliance (restricted list, inside-information log) and the gates
+  a record must pass before real money.**
+- **Market hours:** stock and ETF orders fill only in the regular New York session (and only while SPY is actually
+  printing, so holidays read as closed). An order sent after the close is queued and fills at the next open's price.
+  Crypto trades at any hour.
+- **Carry:** each new day charges shorts an assumed 0.5% a year to borrow and longs above a pod's capital an assumed
+  5% a year to finance (`BORROW`, `FINANCE` in `engine.py`).
+- **Fitted beta:** market beta per symbol is the slope of its daily returns on SPY's over the last 250 trading days.
+- **Pitch results:** trades loaded from a pitch are tracked against it, so each pitch shows its own P&L. Closed
+  pitches feed a scorecard by conviction level, and Performance shows a monthly returns table.
+- **Sealed record:** each finished day is hashed together with the day before it, so an edited NAV breaks the chain.
+  Performance shows whether the record verifies and the latest seal.
+- **Correlation:** Risk shows pairwise correlation of the largest positions and flags pairs that act as one bet.
+- **Lessons:** a traded pitch cannot be closed without a one-line lesson, which is kept with it.
+- **Daily report:** the Daily report tab shows the end-of-day note; a copy is saved to `data/pod_reports/` once a day
+  after the 4pm close. While the Terminal runs, the book is re-marked every minute even with the page closed.
+
+See `docs/PATH_TO_A_REAL_FUND.md` for the sourced checklist from paper fund to a fund that takes outside money.
+- **Strategies.** Rules that run a pod without you placing each order (the Strategies page). Each rule is one
+  function used by both the backtest and the live fund. `python -m kil_capital.pods.backtest` tests them on real
+  prices since 2015 against a pass mark fixed in advance and writes [`reports/PODS_BACKTEST.md`](reports/PODS_BACKTEST.md).
+  A rule that failed cannot be switched on. A rule that passed stays off until you switch it on, then rebalances
+  its pod once a week or month while the stock market is open, and every order it sends goes through the same
+  pre-trade checks as yours. Today: trend following passed (runs Global macro); stock momentum failed.
+
+Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
+(page). State: `data/pods.json`. Tests: `tests/test_pods.py`.

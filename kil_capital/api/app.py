@@ -51,7 +51,7 @@ class AutopilotIn(BaseModel):
     max_positions: Optional[int] = Field(default=None, ge=1, le=100)
 
 
-def create_app(terminal: Terminal | None = None, token: str | None = None, port: int = 8000) -> FastAPI:
+def create_app(terminal: Terminal | None = None, token: str | None = None, port: int = 8000, pods=None) -> FastAPI:
     T = terminal or Terminal()
     TOKEN = token or pysecrets.token_urlsafe(24)
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost", "testserver"}
@@ -319,6 +319,12 @@ def create_app(terminal: Terminal | None = None, token: str | None = None, port:
     @app.get("/api/pm/picks")
     def pm_picks():
         return T.pm_stats()
+
+    # ---- pod fund (paper money on real prices; no broker, no keys) -------------------------------
+    from ..pods.engine import PodFund
+    from ..pods.routes import register as register_pods
+    register_pods(app, pods or PodFund(T.s.data_dir / "pods.json", linked=T.paper_summary), TOKEN, audit=T.ledger.audit,
+                  autorefresh=pods is None and T.loops_started)
 
     return app
 

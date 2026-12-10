@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kil Capital pods</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap">
+<style>
+/* layout: fixed left rail of desks, sticky tape on top, dense panels in a 12-col grid. One dark world. */
+:root{
+  color-scheme:dark;
+  --bg:#0c141f; --panel:#121d2c; --panel2:#17243a; --line:#243650;
+  --text:#dbe4ee; --muted:#8194ab; --accent:#d2a556;
+  --good:#3fbf8a; --bad:#e8656b; --warn:#e8893a;
+  --sans:"IBM Plex Sans",system-ui,Segoe UI,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --disp:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);display:flex}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+nav{width:190px;flex:none;border-right:1px solid var(--line);padding:16px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.brand{font:600 20px var(--disp);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);padding:0 8px 2px}
+.brandsub{color:var(--muted);font-size:11px;padding:0 8px 14px;letter-spacing:.06em}
+nav a{display:block;padding:7px 8px;border-radius:4px;color:var(--muted);text-decoration:none;border-left:2px solid transparent}
+nav a:hover{color:var(--text);background:var(--panel)}
+nav a.on{color:var(--text);background:var(--panel);border-left-color:var(--accent)}
+.navfoot{margin-top:auto;padding:10px 8px 0;color:var(--muted);font-size:11px;display:flex;flex-direction:column;gap:6px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;height:100%}
+.tape{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:9px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tape .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em;margin-right:6px}
+.tape .v{font:500 14px var(--mono);font-variant-numeric:tabular-nums}
+.ctl{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+.sim{background:#3a2a12;color:#f0cd8d;border:1px solid #6b4d1c;border-radius:3px;padding:1px 7px;font-size:11px;letter-spacing:.05em;text-transform:uppercase}
+#view{flex:1;overflow:auto;padding:16px 18px 40px}
+h1{font:600 22px var(--disp);letter-spacing:.04em;margin:0 0 2px;text-wrap:balance}
+.lede{color:var(--muted);margin:0 0 14px;max-width:70ch}
+h2{font:600 12px var(--sans);text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.p{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px;min-width:0}
+.c3{grid-column:span 3}.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:11px 13px}
+.tile .k{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+.tile .v{font:500 21px var(--mono);font-variant-numeric:tabular-nums;margin-top:3px}
+.tile .s{color:var(--muted);font-size:12px;font-family:var(--mono)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{color:var(--muted);font-weight:500;text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+td{padding:5px 8px;border-bottom:1px solid #1b2a40;text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child,th.l,td.l{text-align:left}
+td.l{font-family:var(--sans);white-space:normal}
+.up{color:var(--good)}.dn{color:var(--bad)}.mu{color:var(--muted)}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font:500 11px var(--sans);letter-spacing:.04em;border:1px solid}
+.pill.ok{color:var(--good);border-color:#24634c;background:#12291f}
+.pill.wa{color:var(--warn);border-color:#7b4a22;background:#2c1d10}
+.pill.no{color:var(--bad);border-color:#7c3136;background:#2d1417}
+.pill.nu{color:var(--muted);border-color:var(--line)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:5px 11px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+.btn.pri{background:var(--accent);color:#1a1305;border-color:var(--accent);font-weight:600}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+label{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+input,select,textarea{background:#0e1826;border:1px solid var(--line);border-radius:4px;padding:6px 8px;width:100%}
+textarea{min-height:56px;resize:vertical}
+.fg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fg .w{grid-column:1/-1}
+.chk{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:13px}
+.chk b{font:500 12px var(--mono);width:38px;flex:none}
+.chk span{color:var(--muted)}
+canvas{width:100%;display:block}
+.hb{display:grid;grid-template-columns:110px 1fr 78px;gap:8px;align-items:center;font-size:12px;padding:2px 0}
+.hb .tr{height:10px;background:#0e1826;border-radius:2px;position:relative}
+.hb .tr i{position:absolute;top:0;bottom:0;border-radius:2px}
+.hb .tr u{position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.hb .n{font-family:var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:12px;max-width:75ch}
+.al{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid #1b2a40;font-size:13px}
+.al:last-child{border:0}
+ul.cl{margin:0;padding-left:18px}ul.cl li{margin:3px 0}
+#dlg{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;padding:16px}
+#dlg.on{display:flex}
+#dlg .p{max-width:420px}
+#toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid var(--accent);border-radius:6px;padding:9px 14px;display:none;max-width:360px}
+@media (max-width:900px){
+  body{flex-direction:column}
+  nav{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:8px}
+  .brandsub,.navfoot{display:none}
+  .c3,.c4,.c5,.c6,.c7,.c8{grid-column:span 12}
+  .ctl{margin-left:0}
+}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <div class="brand">Kil Capital</div>
+  <div class="brandsub">Pod fund · paper money · real prices</div>
+  <a href="#desk">Principal's desk</a>
+  <a href="#trade">Trading</a>
+  <a href="#risk">Risk</a>
+  <a href="#pods">Pods &amp; capital</a>
+  <a href="#ideas">Idea pipeline</a>
+  <a href="#strategies">Strategies</a>
+  <a href="#performance">Performance</a>
+  <a href="#report">Daily report</a>
+  <a href="#compliance">Compliance</a>
+  <a href="#firm">Firm &amp; playbook</a>
+  <div class="navfoot">
+    <a href="/" style="padding:0">← Kalshi terminal</a>
+    <button class="btn sm" id="bReset">Reset fund…</button>
+  </div>
+</nav>
+<main>
+  <div class="tape" id="tape"></div>
+  <div id="view"><p class="note" style="padding:20px">Loading prices…</p></div>
+</main>
+<div id="dlg"><div class="p" id="dlgBody"></div></div>
+<div id="toast"></div>
+<script>
+"use strict";
+const TOKEN="__KIL_TOKEN__";
+let S=null;
+async function api(path,body){const r=await fetch('/api/pods'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Kil-Token':TOKEN},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(typeof j.detail==='string'?j.detail:j.error||'The request was refused ('+r.status+'). Check the form and try again.');return j}
+async function pull(){try{S=await api('');if(!cur)route();else render()}catch(e){toast('Cannot reach the Kil Capital server: '+e.message)}}
+async function act(path,body,msg){try{const r=await api(path,body);if(msg||r.message)toast(r.message||msg);await pull();return r}catch(e){toast(e.message);return null}}
+/* ============ format ============ */
+const el=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function $(x){const a=Math.abs(x);return (x<0?'−':'')+'$'+(a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e4?(a/1e3).toFixed(0)+'K':a>=1e3?(a/1e3).toFixed(1)+'K':a.toFixed(0))}
+function $s(x){return (x>0?'+':'')+$(x)}
+function pc(x,d){return (x*100).toFixed(d==null?1:d)+'%'}
+function pcs(x,d){return (x>0?'+':'')+pc(x,d).replace('-','−')}
+function nf(x){return (+x).toLocaleString('en-US',{maximumFractionDigits:4})}
+function fp(p){return p>=1000?p.toLocaleString('en-US',{maximumFractionDigits:0}):p.toFixed(2)}
+const ud=x=>x>0?'up':x<0?'dn':'mu';
+function pill(s){return s==='ok'?'<span class="pill ok">Trading</span>':s==='reduced'?'<span class="pill wa">Limits halved</span>':'<span class="pill no">Locked</span>'}
+function toast(m){const t=el('toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',4500)}
+function hb(rows,fmt){const mx=Math.max(1,...rows.map(r=>Math.abs(r[1])));return rows.map(r=>{const w=Math.abs(r[1])/mx*50;return `<div class="hb"><span>${esc(r[0])}</span><span class="tr"><u></u><i style="${r[1]>=0?'left:50%':'right:50%'};width:${w}%;background:var(--${r[1]>=0?'good':'bad'})"></i></span><span class="n ${ud(r[1])}">${fmt(r[1])}</span></div>`}).join('')}
+const podName=id=>(S.pods.find(p=>p.id===id)||{name:id}).name;
+const tradable=()=>S.pods.filter(p=>!p.linked);
+/* ============ charts ============ */
+function prep(cv,h){const d=window.devicePixelRatio||1,w=cv.clientWidth||600;cv.width=w*d;cv.height=h*d;cv.style.height=h+'px';const g=cv.getContext('2d');g.scale(d,d);g.clearRect(0,0,w,h);g.font='11px IBM Plex Mono, monospace';return{g,w,h}}
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function lineChart(id,series,labels,fmt,h){const cv=el(id);if(!cv)return;const{g,w}=prep(cv,h=h||200);const all=series.flatMap(s=>s.y);if(all.length<2)return;
+  let lo=Math.min(...all),hi=Math.max(...all);if(hi===lo){hi+=1;lo-=1}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
+  const L=6,Rm=64,T=8,B=20,X=i=>L+i/(series[0].y.length-1)*(w-L-Rm),Y=v=>T+(hi-v)/(hi-lo)*(h-T-B);
+  g.strokeStyle=css('--line');g.fillStyle=css('--muted');g.lineWidth=1;
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,y=Y(v);g.globalAlpha=.5;g.beginPath();g.moveTo(L,y);g.lineTo(w-Rm,y);g.stroke();g.globalAlpha=1;g.fillText(fmt(v),w-Rm+6,y+4)}
+  if(labels){g.fillText(labels[0],L,h-5);const t=labels[labels.length-1];g.fillText(t,w-Rm-g.measureText(t).width,h-5)}
+  series.forEach((s,k)=>{g.strokeStyle=s.c;g.lineWidth=k?1.2:1.8;g.beginPath();s.y.forEach((v,i)=>i?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v)));g.stroke();
+    if(!k){g.lineTo(X(s.y.length-1),h-B);g.lineTo(L,h-B);g.closePath();g.globalAlpha=.12;g.fillStyle=s.c;g.fill();g.globalAlpha=1}
+    g.fillStyle=s.c;g.beginPath();g.arc(X(s.y.length-1),Y(s.y[s.y.length-1]),3,0,7);g.fill()})}
+function barChart(id,y,labels,fmt,h){const cv=el(id);if(!cv||!y.length)return;const{g,w}=prep(cv,h=h||150);const m=Math.max(1,...y.map(Math.abs));
+  const L=6,Rm=64,T=8,B=20,bw=(w-L-Rm)/y.length,Y=v=>T+(m-v)/(2*m)*(h-T-B);
+  g.strokeStyle=css('--line');g.fillStyle=css('--muted');[m,0,-m].forEach(v=>{g.globalAlpha=.5;g.beginPath();g.moveTo(L,Y(v));g.lineTo(w-Rm,Y(v));g.stroke();g.globalAlpha=1;g.fillText(fmt(v),w-Rm+6,Y(v)+4)});
+  if(labels){g.fillText(labels[0],L,h-5);const t=labels[labels.length-1];g.fillText(t,w-Rm-g.measureText(t).width,h-5)}
+  y.forEach((v,i)=>{g.fillStyle=css(v>=0?'--good':'--bad');const y0=Y(0),y1=Y(v);g.fillRect(L+i*bw+.5,Math.min(y0,y1),Math.max(1,bw-1),Math.abs(y1-y0)||1)})}
+/* ============ tape ============ */
+function tape(){const sp=S.prices.find(p=>p.sym==='SPY')||{last:0,day:0};
+  el('tape').innerHTML=`<span class="sim">Paper money</span>
+  <span class="pill ${S.market_open?'ok':'nu'}">Stock market ${S.market_open?'open':'closed'}</span>
+  <span><span class="k">Prices</span><span class="v">${esc(S.source)}, ${S.asof} ET</span></span>
+  ${S.error?`<span class="pill no" title="${esc(S.error)}">Price update failed; showing the last good prices</span>`:''}
+  <span><span class="k">NAV</span><span class="v">${$(S.nav)}</span></span>
+  <span><span class="k">Day P&amp;L</span><span class="v ${ud(S.day_pnl)}">${$s(S.day_pnl)} (${pcs(S.day_pnl/S.prev_nav,2)})</span></span>
+  <span><span class="k">SPY</span><span class="v ${ud(sp.day)}">${fp(sp.last)} ${pcs(sp.day,2)}</span></span>
+  <span><span class="k">Gross / net</span><span class="v">${pc(S.expo.gross/S.nav,0)} / ${pcs(S.expo.net/S.nav,0)}</span></span>
+  <span class="ctl"><button class="btn sm" data-a="refresh">Refresh prices</button></span>`}
+/* ============ views ============ */
+const V={};
+V.desk={shell(){return `<h1>Principal's desk</h1><p class="lede">The whole firm on one screen. You sit in the principal's seat: you set capital, approve pitches and own the stops.</p><div id="dy"></div>`},
+ dyn(){const st=S.stats,nv=S.nav,R=S.recs,mov=[...S.positions].sort((a,b)=>Math.abs(b.day_pnl)-Math.abs(a.day_pnl));
+  el('dy').innerHTML=`<div class="tiles">
+   <div class="tile"><div class="k">Net asset value</div><div class="v">${$(nv)}</div><div class="s ${ud(nv-S.start)}">${pcs(nv/S.start-1,2)} since start</div></div>
+   <div class="tile"><div class="k">Month to date</div><div class="v ${ud(S.mtd)}">${$s(S.mtd)}</div><div class="s">${pcs(S.mtd/nv,2)}</div></div>
+   <div class="tile"><div class="k">Sharpe ratio</div><div class="v">${st.n<20?'n/a':st.sharpe.toFixed(2)}</div><div class="s">${st.n} days${st.n<20?', needs 20':', vol '+pc(st.vol)}</div></div>
+   <div class="tile"><div class="k">Max drawdown</div><div class="v ${ud(st.mdd)}">${pc(st.mdd)}</div><div class="s">hit rate ${pc(st.hit,0)}</div></div>
+   <div class="tile"><div class="k">VaR, 1 day 99%</div><div class="v">${$(S.var.v99)}</div><div class="s">${pc(S.var.v99/nv,2)} of NAV</div></div>
+   <div class="tile"><div class="k">Beta to market</div><div class="v">${(S.expo.beta/nv).toFixed(2)}</div><div class="s">gross ${pc(S.expo.gross/nv,0)}</div></div></div>
+  <div class="grid">
+   <div class="p c8"><h2>Net asset value</h2>${R.length<2?'<p class="note">The record starts today. The chart fills in one point per trading day.</p>':''}<canvas id="cNav"></canvas></div>
+   <div class="p c4"><h2>Needs your attention</h2>${S.alerts.length?S.alerts.map(a=>`<div class="al"><span class="pill ${a[0]}">${a[0]==='no'?'Stop':a[0]==='wa'?'Limit':'Note'}</span><span>${esc(a[1])}</span></div>`).join(''):'<p class="note">Nothing is over a limit and no decisions are waiting.</p>'}</div>
+   <div class="p c8"><h2>Pods</h2><div class="tw"><table><tr><th>Pod</th><th class="l">Manager</th><th>Capital</th><th>P&amp;L</th><th>Day</th><th>Gross</th><th>Net</th><th>Drawdown</th><th>Status</th></tr>
+   ${S.pods.map(p=>`<tr><td>${p.name}</td><td class="l">${p.pm}</td><td>${$(p.cap)}</td><td class="${ud(p.pnl)}">${$s(p.pnl)}</td><td class="${ud(p.day)}">${p.linked?'':$s(p.day)}</td><td>${p.linked?'':pc(p.gross/p.cap,0)}</td><td>${p.linked?'':pcs(p.net/p.cap,0)}</td><td class="${ud(p.dd)}">${p.linked?'':pc(p.dd)}</td><td>${p.linked?'<span class="pill nu">Kalshi paper book</span>':pill(p.status)}</td></tr>`).join('')}</table></div></div>
+   <div class="p c4"><h2>Biggest moves today</h2><div class="tw"><table><tr><th>Position</th><th>Move</th><th>P&amp;L</th></tr>${mov.slice(0,8).map(m=>`<tr><td>${m.sym} <span class="mu">${podName(m.pod).split(' ')[0]}</span></td><td class="${ud(m.day_move)}">${pcs(m.day_move,2)}</td><td class="${ud(m.day_pnl)}">${$s(m.day_pnl)}</td></tr>`).join('')||'<tr><td class="l mu" colspan="3">No positions yet. Write a pitch, then open the Trading desk.</td></tr>'}</table></div></div></div>`;
+  if(R.length>1)lineChart('cNav',[{y:R.map(r=>r.nav),c:css('--accent')}],[R[0].d,R[R.length-1].d],$,220)}};
+V.trade={shell(){return `<h1>Trading</h1><p class="lede">Every order runs the same pre-trade checks on the server. A failed check blocks the order and is logged. Fills are paper: the last real price plus a spread and market-impact cost. Stock orders sent while the market is closed wait for the open; crypto trades at any hour.</p>
+ <div class="grid"><div class="p c4"><h2>Order ticket</h2><form id="tk" class="fg" autocomplete="off">
+  <div class="w"><label for="tPod">Pod</label><select id="tPod">${tradable().map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+  <div><label for="tSym">Symbol</label><input id="tSym" list="syms" placeholder="NVDA"><datalist id="syms">${S.symbols.map(s=>`<option value="${s.sym}">${esc(s.name)}</option>`).join('')}</datalist></div>
+  <div><label for="tSide">Side</label><select id="tSide"><option>Buy</option><option>Sell</option></select></div>
+  <div><label for="tQty">Quantity</label><input id="tQty" type="number" min="0" step="any" placeholder="shares"></div>
+  <div><label for="tUsd">Or dollars</label><input id="tUsd" type="number" min="0" step="1000" placeholder="100000"></div>
+  <div><label for="tType">Type</label><select id="tType"><option>Market</option><option>Limit</option></select></div>
+  <div><label for="tLim">Limit price</label><input id="tLim" type="number" step="0.01" placeholder="only for limit"></div>
+  <div class="w"><label for="tNote">Reason for the trade</label><input id="tNote" maxlength="200" placeholder="links the trade to a thesis"></div>
+  <div class="w"><button class="btn pri" type="submit">Run checks and send</button> <span class="note">Sell with no position opens a short.</span></div></form>
+  <h2 style="margin-top:16px">Pre-trade checks</h2><div id="tChk"><p class="note">Fill in the ticket to see each check.</p></div></div>
+ <div class="c8" style="display:grid;gap:12px;align-content:start" id="tDyn"></div></div>`},
+ dyn(){el('tDyn').innerHTML=`<div class="p"><h2>Positions</h2><div class="tw"><table><tr><th>Symbol</th><th class="l">Pod</th><th>Qty</th><th>Avg cost</th><th>Last</th><th>Exposure</th><th>P&amp;L</th><th>%</th><th></th></tr>${S.positions.map(x=>`<tr><td>${x.sym}</td><td class="l">${podName(x.pod)}</td><td>${nf(x.q)}</td><td>${fp(x.avg)}</td><td>${fp(x.last)}</td><td>${$s(x.notional)}</td><td class="${ud(x.pnl)}">${$s(x.pnl)}</td><td class="${ud(x.pnl)}">${pcs(x.pct)}</td><td><button class="btn sm" data-a="flat" data-pod="${x.pod}" data-sym="${x.sym}" data-q="${x.q}">Close…</button></td></tr>`).join('')||'<tr><td class="l mu" colspan="9">The book is flat.</td></tr>'}</table></div></div>
+  ${S.orders.length?`<div class="p"><h2>Working orders</h2><div class="tw"><table><tr><th>Time</th><th class="l">Pod</th><th>Order</th><th>Limit</th><th></th></tr>${S.orders.map(o=>`<tr><td>${o.t}</td><td class="l">${podName(o.pod)}</td><td>${o.side} ${nf(o.qty)} ${o.sym}</td><td>${o.queued?'Market order, fills at the next open':fp(o.limit)}</td><td><button class="btn sm" data-a="cancel" data-id="${o.id}">Cancel</button></td></tr>`).join('')}</table></div></div>`:''}
+  <div class="p"><h2>Fills</h2><div class="tw"><table><tr><th>Time</th><th class="l">Pod</th><th>Trade</th><th>Price</th><th>Cost</th><th class="l">Reason</th></tr>${S.fills.slice(0,15).map(f=>`<tr><td>${f.t}</td><td class="l">${podName(f.pod)}</td><td class="${f.side==='Buy'?'up':'dn'}">${f.side} ${nf(f.qty)} ${f.sym}</td><td>${fp(f.px)}</td><td>${$(f.fee)}</td><td class="l">${esc(f.note)}</td></tr>`).join('')||'<tr><td class="l mu" colspan="6">No fills yet.</td></tr>'}</table></div></div>
+  <div class="p"><h2>Prices</h2><div class="tw"><table><tr><th>Symbol</th><th class="l">Name</th><th class="l">Sector</th><th>Last</th><th>Day</th><th>20-day vol</th><th></th></tr>${S.prices.map(p=>`<tr><td>${p.sym}</td><td class="l">${esc(p.name)}</td><td class="l">${p.sector}</td><td>${fp(p.last)}</td><td class="${ud(p.day)}">${pcs(p.day,2)}</td><td>${pc(p.vol20,0)}</td><td><button class="btn sm" data-a="pick" data-sym="${p.sym}">Trade</button></td></tr>`).join('')}</table></div></div>`}};
+let tkIdea=null;
+function tkRead(){const sym=el('tSym').value.trim().toUpperCase(),usd=+el('tUsd').value,p=S.prices.find(x=>x.sym===sym);let qty=+el('tQty').value;if(!qty&&usd&&p)qty=p.sector==='Crypto'?+(usd/p.last).toFixed(4):Math.floor(usd/p.last);
+  return{pod:el('tPod').value,sym,side:el('tSide').value,qty:qty||0,type:el('tType').value,limit:+el('tLim').value||0,note:el('tNote').value.trim(),idea:tkIdea}}
+let ckT=0;
+function tkCheck(){clearTimeout(ckT);ckT=setTimeout(async()=>{if(!el('tChk'))return;const o=tkRead();if(!o.sym&&!o.qty){el('tChk').innerHTML='<p class="note">Fill in the ticket to see each check.</p>';return}
+  try{const r=await api('/check',o);if(!el('tChk'))return;el('tChk').innerHTML=(r.notional?`<p class="note">${o.side} ${nf(o.qty)} ${esc(o.sym)} ≈ ${$(r.notional)}</p>`:'')+r.c.map(c=>`<div class="chk"><b class="${c.ok?'up':'dn'}">${c.ok?'PASS':'FAIL'}</b><div>${c.n}<br><span>${esc(c.d)}</span></div></div>`).join('')}catch(e){el('tChk').innerHTML=`<p class="note">${esc(e.message)}</p>`}},250)}
+V.risk={shell(){return `<h1>Risk</h1><p class="lede">What the book is exposed to, what a bad day costs, and how fast it could be sold. Value at risk replays the last 250 real trading days against today's positions.</p><div id="dy"></div>`},
+ dyn(){const nv=S.nav,e=S.expo,v=S.var,T=tradable();
+  el('dy').innerHTML=`<div class="tiles">
+   <div class="tile"><div class="k">Long</div><div class="v">${$(e.long)}</div><div class="s">${pc(e.long/nv,0)} of NAV</div></div>
+   <div class="tile"><div class="k">Short</div><div class="v">${$(e.short)}</div><div class="s">${pc(e.short/nv,0)} of NAV</div></div>
+   <div class="tile"><div class="k">Gross</div><div class="v">${pc(e.gross/nv,0)}</div><div class="s">limit ${S.firm_gross_x*100}%</div></div>
+   <div class="tile"><div class="k">VaR 95%</div><div class="v">${$(v.v95)}</div><div class="s">${pc(v.v95/nv,2)} of NAV</div></div>
+   <div class="tile"><div class="k">VaR 99%</div><div class="v">${$(v.v99)}</div><div class="s">${pc(v.v99/nv,2)} of NAV</div></div>
+   <div class="tile"><div class="k">Expected shortfall</div><div class="v">${$(v.es)}</div><div class="s">average of worst 1% of days</div></div></div>
+  <div class="grid">
+   <div class="p c6"><h2>Net exposure by sector</h2>${hb(Object.entries(e.sec).sort((a,b)=>b[1]-a[1]),$s)||'<p class="note">Flat.</p>'}</div>
+   <div class="p c6"><h2>Factor exposure (dollars per 1.0 of factor)</h2>${hb(Object.keys(S.fnames).map(k=>[S.fnames[k],e.fac[k]||0]),$s)}<p class="note" style="margin-top:8px">Factor loadings are hand-set estimates, not fitted. A market-neutral firm keeps market beta near zero and earns from stock selection.</p></div>
+   <div class="p c7"><h2>Stress tests</h2><div class="tw"><table><tr><th>Scenario</th><th class="l">Shock</th><th>Firm P&amp;L</th><th>% NAV</th>${T.map(p=>`<th>${p.name.split(' ')[0]}</th>`).join('')}</tr>
+    ${S.stress.map(sc=>`<tr><td>${sc.n}</td><td class="l">${sc.d}</td><td class="${ud(sc.firm)}">${$s(sc.firm)}</td><td class="${ud(sc.firm)}">${pcs(sc.firm/nv)}</td>${T.map(p=>`<td class="${ud(sc.pods[p.id])}">${$s(sc.pods[p.id])}</td>`).join('')}</tr>`).join('')}</table></div></div>
+   <div class="p c5"><h2>Pod risk against limits</h2><div class="tw"><table><tr><th>Pod</th><th>VaR 99%</th><th>Limit</th><th>Used</th><th>Gross used</th></tr>${T.map(p=>`<tr><td>${p.name}</td><td>${$(p.var99)}</td><td>${$(p.var_limit)}</td><td class="${p.var99>p.var_limit?'dn':''}">${p.var_limit?pc(p.var99/p.var_limit,0):'n/a'}</td><td class="${p.gross>p.gross_limit?'dn':''}">${p.gross_limit?pc(p.gross/p.gross_limit,0):'n/a'}</td></tr>`).join('')}</table></div></div>
+   <div class="p c6"><h2>Largest positions</h2><div class="tw"><table><tr><th>Symbol</th><th>Net exposure</th><th>% NAV</th></tr>${S.top.map(t=>`<tr><td>${t[0]}</td><td class="${ud(t[1])}">${$s(t[1])}</td><td>${pc(Math.abs(t[1])/nv)}</td></tr>`).join('')||'<tr><td class="l mu" colspan="3">Flat.</td></tr>'}</table></div></div>
+   <div class="p c6"><h2>Days to exit at 20% of daily volume</h2><div class="tw"><table><tr><th>Symbol</th><th>Days</th></tr>${S.liq.map(t=>`<tr><td>${t[0]}</td><td class="${t[1]>1?'dn':''}">${t[1]<.01?'under 0.01':t[1].toFixed(2)}</td></tr>`).join('')||'<tr><td class="l mu" colspan="2">Flat.</td></tr>'}</table></div></div>
+   <div class="p c12"><h2>Correlation of the largest positions</h2>${S.corr.syms.length<2?'<p class="note">Needs at least two positions.</p>':`${S.corr.flags.length?S.corr.flags.map(f=>`<div class="al"><span class="pill wa">One bet</span><span>${f[0]} (${S.corr.dir[f[0]]}) and ${f[1]} (${S.corr.dir[f[1]]}) act as the same bet (correlation ${f[2].toFixed(2)} over the last year, in the directions you hold them). Size them as one position.</span></div>`).join(''):'<p class="note">No pair of large positions is acting as one bet.</p>'}<div class="tw" style="margin-top:8px"><table><tr><th></th>${S.corr.syms.map(x=>`<th>${x}</th>`).join('')}</tr>${S.corr.syms.map((a,i)=>`<tr><td>${a} <span class="mu">${S.corr.dir[a]}</span></td>${S.corr.m[i].map((v,j)=>`<td class="${i===j?'mu':Math.abs(v)>.8?'dn':''}">${v.toFixed(2)}</td>`).join('')}</tr>`).join('')}</table></div>`}</div>
+   <div class="p c12"><h2>Risk log</h2>${S.log.slice(0,12).map(l=>`<div class="al"><span class="mu" style="font-family:var(--mono)">${l.t}</span><span>${esc(l.x)}</span></div>`).join('')||'<p class="note">No stop has been hit.</p>'}</div></div>`}};
+V.pods={shell(){return `<h1>Pods &amp; capital</h1><p class="lede">Each pod gets capital and hard limits. Capital moves toward pods that earn it and away from ones that hit their stops, which is how a multi-manager platform allocates.</p>
+ <div class="grid"><div class="p c8" id="dy"></div><div class="p c4"><h2>Move capital</h2><form id="capF" class="fg"><div class="w"><label for="cPod">Pod</label><select id="cPod">${tradable().map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+ <div class="w"><label for="cAmt">New capital, dollars</label><input id="cAmt" type="number" min="0" step="50000" required></div><div class="w"><button class="btn pri" type="submit">Set capital</button></div></form>
+ <p class="note" id="capNote" style="margin-top:10px"></p>
+ <h2 style="margin-top:16px">Stop rules</h2><ul class="cl note"><li>Down 5% from the pod's high-water mark: every limit is halved.</li><li>Down 10%: the pod is locked. Only orders that reduce positions go through.</li><li>Only the principal can reinstate a locked pod, and the decision is logged.</li></ul></div>
+ <div class="c12" id="dy2"></div></div>`},
+ dyn(){el('dy').innerHTML=`<h2>Allocation</h2><div class="tw"><table><tr><th>Pod</th><th>Capital</th><th>P&amp;L</th><th>Return</th><th>Sharpe</th><th>Drawdown</th><th>Status</th><th></th></tr>${S.pods.map(p=>`<tr><td>${p.name}</td><td>${$(p.cap)}</td><td class="${ud(p.pnl)}">${$s(p.pnl)}</td><td class="${ud(p.pnl)}">${p.cap?pcs(p.pnl/p.cap):''}</td><td>${p.linked?'':p.sharpe.toFixed(2)}</td><td class="${ud(p.dd)}">${p.linked?'':pc(p.dd)}</td><td>${p.linked?'<span class="pill nu">Kalshi paper book</span>':pill(p.status)}</td><td>${!p.linked&&p.status!=='ok'?`<button class="btn sm" data-a="reinstate" data-pod="${p.id}">Reinstate</button>`:''}</td></tr>`).join('')}
+   <tr><td>Unallocated reserve</td><td>${$(S.reserve)}</td><td colspan="6"></td></tr></table></div>`;
+  el('capNote').textContent='Allocated '+$(S.start-S.reserve)+' of '+$(S.start)+'. Reserve: '+$(S.reserve)+'.';
+  el('dy2').innerHTML=`<div class="grid">${S.pods.map(p=>`<div class="p c4"><h2>${p.name}</h2><p style="margin:0 0 8px">${p.style}.</p>${p.linked?'<p class="note">Trade this pod from the Terminal\'s Paper book tab.</p>':`<div class="tw"><table>
+   <tr><td class="l">Manager</td><td>${p.pm}</td></tr><tr><td class="l">Gross limit</td><td>${p.grossX}× capital (using ${p.cap?pc(p.gross/p.cap,0):'0%'})</td></tr><tr><td class="l">Net limit</td><td>±${pc(p.netMax,0)} (at ${p.cap?pcs(p.net/p.cap,0):'0%'})</td></tr><tr><td class="l">Single name</td><td>${pc(p.nameMax,0)} of capital</td></tr><tr><td class="l">VaR limit</td><td>${pc(p.varMax)} of capital</td></tr><tr><td class="l">Positions</td><td>${p.npos}</td></tr></table></div>`}</div>`).join('')}</div>`}};
+V.ideas={shell(){return `<h1>Idea pipeline</h1><p class="lede">No position without a written pitch. A pitch states the thesis, why the market is wrong, the dated catalyst, and the price that proves you wrong. Size comes from conviction and the stop, never from how you feel.</p>
+ <div class="grid"><div class="p c4"><h2>New pitch</h2><form id="idF" class="fg" autocomplete="off">
+  <div><label for="iSym">Symbol</label><input id="iSym" list="syms2" required><datalist id="syms2">${S.symbols.map(s=>`<option value="${s.sym}">`).join('')}</datalist></div>
+  <div><label for="iDir">Direction</label><select id="iDir"><option>Long</option><option>Short</option></select></div>
+  <div class="w"><label for="iPod">Pod</label><select id="iPod">${tradable().map(p=>`<option value="${p.id}">${p.name}</option>`).join('')}</select></div>
+  <div class="w"><label for="iTitle">One-line pitch</label><input id="iTitle" maxlength="160" required></div>
+  <div class="w"><label for="iThesis">Thesis</label><textarea id="iThesis" maxlength="600"></textarea></div>
+  <div class="w"><label for="iVar">Why the market is wrong, and what would prove you wrong</label><textarea id="iVar" maxlength="600"></textarea></div>
+  <div class="w"><label for="iCat">Catalyst</label><input id="iCat" maxlength="200"></div>
+  <div><label for="iDate">Catalyst date</label><input id="iDate" type="date"></div>
+  <div><label for="iConv">Conviction, 1 to 5</label><select id="iConv"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
+  <div><label for="iTgt">Target price</label><input id="iTgt" type="number" step="0.01" min="0.01" required></div>
+  <div><label for="iStop">Stop price</label><input id="iStop" type="number" step="0.01" min="0.01" required></div>
+  <div class="w"><button class="btn pri" type="submit">Submit pitch</button></div></form>
+  <p class="note" style="margin-top:10px">Sizing rule: risk 0.10% of pod capital per conviction point between entry and stop. A five-point idea that hits its stop costs the pod 0.50%.</p></div>
+ <div class="c8" id="dy" style="display:grid;gap:12px;align-content:start"></div></div>`},
+ dyn(){const sc=S.scorecard;el('dy').innerHTML=(sc.all.n?`<div class="p"><h2>Scorecard: closed pitches that were traded</h2><div class="tw"><table><tr><th>Conviction</th><th>Pitches</th><th>Winners</th><th>Total P&amp;L</th><th>Average</th></tr>${[1,2,3,4,5].filter(c=>sc.by_conv[c].n).map(c=>{const r=sc.by_conv[c];return `<tr><td>${c} of 5</td><td>${r.n}</td><td>${r.wins}</td><td class="${ud(r.pnl)}">${$s(r.pnl)}</td><td class="${ud(r.avg)}">${$s(r.avg)}</td></tr>`}).join('')}<tr><td>All</td><td>${sc.all.n}</td><td>${sc.all.wins}</td><td class="${ud(sc.all.pnl)}">${$s(sc.all.pnl)}</td><td class="${ud(sc.all.avg)}">${$s(sc.all.avg)}</td></tr></table></div><p class="note" style="margin-top:8px">If high-conviction pitches do not earn more than low-conviction ones, your conviction is not information and sizing by it adds risk for nothing.</p></div>`:'')+S.ideas.map(i=>`<div class="p"><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><b style="font:600 15px var(--mono)">${i.sym}</b><span class="pill ${i.dir==='Long'?'ok':'no'}">${i.dir}</span><span class="pill ${i.status==='Live'?'ok':i.status==='Pitched'?'wa':'nu'}">${i.status}</span><span>${esc(i.title)}</span><span class="mu" style="margin-left:auto">${podName(i.pod)} · conviction ${i.conv}/5</span></div>
+   <p style="margin:8px 0 4px"><span class="mu">Thesis.</span> ${esc(i.thesis)||'<span class="mu">Not written.</span>'}</p><p style="margin:4px 0"><span class="mu">Variant view.</span> ${esc(i.variant)||'<span class="mu">Not written.</span>'}</p><p style="margin:4px 0 8px"><span class="mu">Catalyst.</span> ${esc(i.catalyst)||'none'} <span class="mu">${esc(i.cdate)}</span></p>${i.lesson?`<p style="margin:4px 0 8px;border-left:2px solid var(--accent);padding-left:8px"><span class="mu">Lesson.</span> ${esc(i.lesson)}</p>`:''}
+   <div class="tw"><table><tr><th>Entry</th><th>Last</th><th>Target</th><th>Stop</th><th>Upside</th><th>Risk to stop</th><th>Reward : risk</th><th>Suggested size</th><th>Held</th><th>Pitch P&amp;L</th></tr><tr><td>${fp(i.entry)}</td><td>${fp(i.last)}</td><td>${fp(i.target)}</td><td>${fp(i.stop)}</td><td class="${ud(i.up)}">${pcs(i.up)}</td><td class="${i.risk>0?'':'dn'}">${i.risk>0?pc(i.risk):'through stop'}</td><td class="${i.rr>=2?'up':i.rr<1?'dn':''}">${i.rr.toFixed(1)}</td><td>${i.size?nf(i.size)+' ≈ '+$(i.size*i.last):'n/a'}</td><td>${nf(i.held)}</td><td class="${ud(i.pnl)}">${$s(i.pnl)}</td></tr></table></div>
+   <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">${i.status==='Pitched'?`<button class="btn sm" data-a="iAct" data-act="approve" data-id="${i.id}">Approve</button><button class="btn sm" data-a="iAct" data-act="pass" data-id="${i.id}">Pass</button>`:''}${i.status==='Approved'||i.status==='Live'?`<button class="btn sm" data-a="iTkt" data-id="${i.id}">Load into ticket</button><button class="btn sm" data-a="iCloseAsk" data-id="${i.id}">Close idea</button>`:''}<button class="btn sm" data-a="iAct" data-act="delete" data-id="${i.id}">Delete</button></div></div>`).join('')||'<div class="p"><p class="note">No pitches yet. Write the first one on the left.</p></div>'}};
+V.strategies={shell(){return `<h1>Strategies</h1><p class="lede">Rules that run a pod without you placing each order. Each rule was tested once on real prices from ${S.strategies.from||'2014'} to ${S.strategies.to||'today'}, against a pass mark fixed before the result was seen. A rule that failed cannot be switched on. Every order a rule sends goes through the same pre-trade checks as yours.</p><div id="dy"></div>`},
+ dyn(){const T=S.strategies,g=T.gate,row=(n,x,v)=>`<tr><td class="l">${n}</td><td>${x.sharpe.toFixed(2)}</td><td>${pcs(x.cagr)}</td><td>${pc(x.mdd)}</td><td>${pc(x.vol)}</td><td>${v||''}</td></tr>`;
+  el('dy').innerHTML=`<div class="grid">${T.list.map(s=>`<div class="p c12"><h2>${esc(s.name)} <span class="mu" style="font-weight:400">runs ${esc(s.pod_name)}, ${s.period}</span></h2><p>${esc(s.rule)}</p>
+   ${s.bt?`<div class="tw"><table><tr><th class="l">Period</th><th>Sharpe</th><th>Yearly return</th><th>Worst drawdown</th><th>Volatility</th><th>Verdict</th></tr>
+    ${row('2015 to 2020 (rule could have been tuned here)',s.bt.in_sample)}${row(g.split.slice(0,4)+' onward (the test)',s.bt.out_of_sample,s.passed?'<span class="pill ok">Passed</span>':'<span class="pill no">Failed</span>')}${T.spy?row('S&amp;P 500 over the test years, for scale',T.spy.out_of_sample):''}</table></div>`:'<p class="note">No backtest on file. Run <code>python -m kil_capital.pods.backtest</code>.</p>'}
+   <div style="margin-top:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">${s.passed?`<button class="btn${s.on?'':' sm'}" data-a="stTog" data-id="${s.id}" data-on="${s.on?0:1}">${s.on?'Switch off':'Switch on (paper)'}</button>`:'<button class="btn sm" disabled>Cannot be switched on</button>'}
+    <span class="pill ${s.on?'ok':'nu'}">${s.on?'On':'Off'}</span><span class="mu">${s.on?(s.last?'Last rebalance: '+esc(s.last):'Rebalances the next time the stock market is open'):s.passed?'Off until you switch it on':'Failed the test years, so it stays off'}</span></div>
+   ${s.targets.length?`<p class="note" style="margin-top:10px">What it would hold today: ${s.targets.map(t=>`${esc(t[0])} ${pcs(t[1],0)}`).join(', ')} of the pod's capital; the rest in cash.</p>`:''}</div>`).join('')}
+   <div class="p c12"><h2>The pass mark</h2><p>Judged only on ${g.split.slice(0,4)} onward, after ${g.cost_bps} basis points on every dollar traded. Pass needs a Sharpe ratio of at least ${g.oos_sharpe}, a worst drawdown better than ${pc(g.oos_mdd,0)}, and a positive Sharpe in the earlier years.</p><p class="note">A pass means the rule held up on years it was not designed on. It is not a forecast. The stock list is today's large companies, which flatters any stock rule. Two rules tested once each is a small sample.</p></div></div>`}};
+V.performance={shell(){return `<h1>Performance</h1><p class="lede">Returns, and where they came from. Beta is what the market handed you. Alpha is what is left, and it is the only part investors pay hedge fund fees for.</p><div id="dy"></div>`},
+ dyn(){const R=S.recs,st=S.stats,nv=S.nav;let cb=0,ca=0;const B=[],A=[];R.forEach(r=>{cb+=r.beta;ca+=r.pnl-r.beta;B.push(cb);A.push(ca)});
+  el('dy').innerHTML=`<div class="tiles">
+   <div class="tile"><div class="k">Return since start</div><div class="v ${ud(st.ret)}">${pcs(st.ret,2)}</div><div class="s">${st.n} trading days</div></div>
+   <div class="tile"><div class="k">Sharpe</div><div class="v">${st.n<20?'n/a':st.sharpe.toFixed(2)}</div><div class="s">${st.n<20?'needs 20 days':'Sortino '+st.sortino.toFixed(2)}</div></div>
+   <div class="tile"><div class="k">Annualised vol</div><div class="v">${pc(st.vol)}</div><div class="s">hit rate ${pc(st.hit,0)}</div></div>
+   <div class="tile"><div class="k">Max drawdown</div><div class="v ${ud(st.mdd)}">${pc(st.mdd)}</div><div class="s">worst day ${pc(st.worst,2)}</div></div>
+   <div class="tile"><div class="k">Alpha P&amp;L</div><div class="v ${ud(ca)}">${$s(ca)}</div><div class="s">after removing market beta</div></div>
+   <div class="tile"><div class="k">Beta P&amp;L</div><div class="v ${ud(cb)}">${$s(cb)}</div><div class="s">from market direction</div></div></div>
+  <div class="grid"><div class="p c6"><h2>Daily P&amp;L</h2>${R.length<2?'<p class="note">One bar per trading day, starting tomorrow.</p>':''}<canvas id="cPl"></canvas></div>
+   <div class="p c6"><h2>Cumulative alpha <span style="color:var(--accent)">■</span> and beta <span style="color:var(--muted)">■</span></h2>${R.length<2?'<p class="note">Fills in as the record grows.</p>':''}<canvas id="cAb"></canvas></div>
+   <div class="p c7"><h2>Attribution by pod</h2>${hb(S.pods.map(p=>[p.name,p.pnl]),$s)}</div>
+   <div class="p c5"><h2>What investors would keep (2% and 20%)</h2><div class="tw"><table><tr><td class="l">Gross P&amp;L</td><td class="${ud(nv-S.start)}">${$s(nv-S.start)}</td></tr><tr><td class="l">Management fee accrued</td><td>${$(S.fees.mgmt)}</td></tr><tr><td class="l">Incentive fee above high-water mark</td><td>${$(S.fees.inc)}</td></tr><tr><td class="l">Net to investors</td><td class="${ud(S.fees.net)}">${$s(S.fees.net)} (${pcs(S.fees.net/S.start,2)})</td></tr></table></div><p class="note" style="margin-top:8px">Illustration only. This is paper money and no one is invested.</p></div>
+   <div class="p c12"><h2>Record integrity</h2><div class="chk"><b class="${S.record.ok?'up':'dn'}">${S.record.ok?'OK':'BROKEN'}</b><div>${S.record.ok?S.record.sealed+' finished day'+(S.record.sealed===1?'':'s')+' sealed and verified':'The record was changed at '+esc(S.record.bad)+': the saved hash no longer matches that day’s numbers'}<br><span>Each finished day is hashed together with the day before it, so editing an old NAV breaks every later hash.${S.record.head?' Latest seal: <code>'+S.record.head.slice(0,16)+'</code>. Note it somewhere outside this machine now and then: that is what proves the record to someone else.':''}</span></div></div></div>
+   <div class="p c12"><h2>Monthly returns</h2>${S.months.length?`<div class="tw"><table><tr>${S.months.map(m=>`<th>${m.m}</th>`).join('')}</tr><tr>${S.months.map(m=>`<td class="${ud(m.ret)}">${pcs(m.ret,2)}</td>`).join('')}</tr></table></div>`:'<p class="note">The first month appears after the second trading day.</p>'}</div>
+   <div class="p c12"><h2>Realised and open P&amp;L by pod</h2><div class="tw"><table><tr><th>Pod</th><th>Realised</th><th>Open</th><th>Trading and carry costs</th><th>Total</th><th>Day</th><th>Sharpe</th></tr>${S.pods.map(p=>`<tr><td>${p.name}</td><td class="${ud(p.real)}">${$s(p.real)}</td><td class="${ud(p.open)}">${$s(p.open)}</td><td>${$(p.fees)}</td><td class="${ud(p.pnl)}">${$s(p.pnl)}</td><td class="${ud(p.day)}">${$s(p.day)}</td><td>${p.sharpe.toFixed(2)}</td></tr>`).join('')}</table></div></div></div>`;
+  if(R.length>1){const tail=R.slice(-90);barChart('cPl',tail.map(r=>r.pnl),[tail[0].d,tail[tail.length-1].d],$,180);lineChart('cAb',[{y:A,c:css('--accent')},{y:B,c:css('--muted')}],[R[0].d,R[R.length-1].d],$,180)}}};
+V.report={shell(){return `<h1>Daily report</h1><p class="lede">The end-of-day note a risk officer would hand the principal. It is written from the live book each time you open this page, and saved to <code>data/pod_reports/</code> once a day after the 4pm New York close.</p><div class="p"><div style="margin-bottom:10px"><button class="btn sm" id="bRepCopy">Copy report</button></div><pre id="rep" style="white-space:pre-wrap;font:13px/1.5 var(--mono);margin:0">Loading…</pre></div>`},
+ dyn(){api('/report').then(r=>{if(el('rep'))el('rep').textContent=r.markdown}).catch(e=>{if(el('rep'))el('rep').textContent=e.message})}};
+V.compliance={shell(){return `<h1>Compliance</h1><p class="lede">This is the one place Kil Capital does not follow Axe Capital. The edge has to come from research anyone could legally do. Trading on material non-public information is a crime, so the system blocks it before the order exists.</p>
+ <div class="grid"><div class="p c6"><h2>Restricted list</h2><form id="rsF" class="fg"><div><label for="rSym">Symbol</label><input id="rSym" list="syms3" required><datalist id="syms3">${S.symbols.map(s=>`<option value="${s.sym}">`).join('')}</datalist></div><div><label for="rWhy">Reason</label><input id="rWhy" maxlength="200" required></div><div class="w"><button class="btn" type="submit">Add to restricted list</button></div></form><div id="rsL" style="margin-top:10px"></div></div>
+ <div class="p c6"><h2>Inside information log</h2><form id="mnF" class="fg"><div><label for="mSym">Symbol</label><input id="mSym" list="syms3" required></div><div><label for="mSrc">Who told you</label><input id="mSrc" maxlength="120" required></div><div class="w"><label for="mWhat">What you learned</label><input id="mWhat" maxlength="400" required></div><div class="w"><button class="btn" type="submit">Log it and restrict the name</button></div></form><p class="note" style="margin-top:8px">If someone hands you information the public does not have, log it here. The name goes on the restricted list in the same step and no pod can trade it.</p><div id="mnL"></div></div>
+ <div class="p c12"><h2>Pre-clearance log (every order, passed or blocked)</h2><div id="clL"></div></div></div>`},
+ dyn(){el('rsL').innerHTML=`<div class="tw"><table><tr><th>Symbol</th><th class="l">Reason</th><th>Added</th><th></th></tr>${S.restricted.map(r=>`<tr><td>${esc(r.sym)}</td><td class="l">${esc(r.reason)}</td><td>${r.d}</td><td><button class="btn sm" data-a="rDel" data-sym="${esc(r.sym)}">Remove</button></td></tr>`).join('')||'<tr><td class="l mu" colspan="4">Nothing restricted.</td></tr>'}</table></div>`;
+  el('mnL').innerHTML=S.mnpi.length?`<div class="tw" style="margin-top:8px"><table><tr><th>Date</th><th>Symbol</th><th class="l">Source</th><th class="l">Information</th></tr>${S.mnpi.map(m=>`<tr><td>${m.d}</td><td>${esc(m.sym)}</td><td class="l">${esc(m.src)}</td><td class="l">${esc(m.what)}</td></tr>`).join('')}</table></div>`:'';
+  el('clL').innerHTML=`<div class="tw"><table><tr><th>#</th><th>Time</th><th class="l">Pod</th><th>Order</th><th>Type</th><th>Result</th><th class="l">Failed checks</th></tr>${S.clear.slice(0,40).map(c=>`<tr><td>${c.id}</td><td>${c.t}</td><td class="l">${podName(c.pod)}</td><td>${c.side} ${nf(c.qty)} ${esc(c.sym)}</td><td>${c.type}</td><td>${c.ok?'<span class="pill ok">Cleared</span>':'<span class="pill no">Blocked</span>'}</td><td class="l">${esc(c.fails.join(', '))}</td></tr>`).join('')||'<tr><td class="l mu" colspan="7">No orders yet.</td></tr>'}</table></div>`}};
+V.firm={shell(){return `<h1>Firm &amp; playbook</h1><p class="lede">Axe Capital's shape: one principal who owns every decision, with specialist seats around him. You hold every seat today. Each one is a job to hire for once the record justifies it.</p><div id="dy"></div>`},
+ dyn(){el('dy').innerHTML=`<div class="grid">
+  <div class="p c7"><h2>Seats</h2><div class="tw"><table><tr><th>Seat</th><th class="l">Held by</th><th class="l">Owns</th></tr>
+   <tr><td>Principal and CIO</td><td class="l">Carson</td><td class="l">Capital allocation, final say on size, reinstating stopped pods</td></tr>
+   <tr><td>Chief operating officer</td><td class="l">You, until hired</td><td class="l">Runs the firm so the principal can trade: people, vendors, cash</td></tr>
+   <tr><td>Chief risk officer</td><td class="l">You, until hired</td><td class="l">Limits, VaR, stress tests. Can cut any book, including yours</td></tr>
+   <tr><td>Chief compliance officer</td><td class="l">You, until hired</td><td class="l">Restricted list, pre-clearance, the information log. Reports around the principal</td></tr>
+   <tr><td>Head trader</td><td class="l">You, until hired</td><td class="l">Execution quality, working orders, trading costs</td></tr>
+   <tr><td>Head of research</td><td class="l">You, until hired</td><td class="l">Pitch quality, the idea pipeline, post-mortems on closed ideas</td></tr>
+   <tr><td>Performance coach</td><td class="l">Open seat</td><td class="l">Decision quality under pressure: tilt, revenge trades, size after losses</td></tr>
+   <tr><td>Portfolio managers</td><td class="l">${S.pods.filter(p=>p.pm==='Open seat').length} open seats</td><td class="l">One per pod, paid on their own pod's P&amp;L, cut at the stops</td></tr></table></div></div>
+  <div class="p c5"><h2>Gates before real money</h2>${S.gates.map(x=>`<div class="chk"><b class="${x[1]?'up':'dn'}">${x[1]?'MET':'OPEN'}</b><div>${x[0]}<br><span>${esc(x[2])}</span></div></div>`).join('')}<p class="note" style="margin-top:8px">Running other people's money is regulated: fund formation, adviser registration and who may invest all have legal rules. Hire a fund lawyer before taking a dollar from anyone else.</p></div>
+  <div class="p c6"><h2>Daily cadence</h2><ul class="cl"><li><b>Before the open.</b> Risk page first: stops, limits, anything over. Then catalysts due this week.</li><li><b>Morning meeting.</b> New pitches get a decision: approve with a size, or pass with a reason.</li><li><b>During the day.</b> Trade only from approved pitches. The server blocks everything that breaks a limit.</li><li><b>After the close.</b> Read the P&amp;L by pod and split it into alpha and beta. Close ideas that hit target or stop.</li><li><b>Friday.</b> Reallocate capital. Write one post-mortem on the week's worst trade.</li></ul></div>
+  <div class="p c6"><h2>House rules</h2><ul class="cl"><li>No position without a written pitch that names what would prove it wrong.</li><li>Size from the stop and conviction, using the pipeline's sizing rule.</li><li>Stops are mechanical. Down 5% halves a pod's limits and down 10% locks it.</li><li>Keep firm market beta low. Get paid for being right about companies and events, not for the market going up.</li><li>Any information the public does not have goes in the log, and the name is restricted.</li><li>A strategy earns real money only after it passes a test written before the results were seen.</li></ul></div>
+  <div class="p c12"><h2>What is real and what is modelled</h2><p class="note">Prices are real, from Yahoo Finance, and may be delayed. Money is paper: nothing here connects to a brokerage, holds a key or sends an order. Fills use the last price plus a spread and a market-impact cost. Stock orders only fill during the regular session, and one sent after the close waits for the next open. Shorts are charged an assumed 0.5% a year to borrow and longs above a pod's capital an assumed 5% a year to finance. Market beta is fitted from the last 250 trading days; the other factor loadings and the stress scenarios are hand-set estimates. Dividends and options are not modelled.</p></div></div>`}};
+/* ============ router / render ============ */
+let cur='';
+function route(){if(!S)return;if(!S.ready){el('tape').innerHTML='<span class="sim">Paper money</span>';el('view').innerHTML=`<h1>No prices yet</h1><p class="lede">The price source (${esc(S.source)}) did not answer: ${esc(S.error)}. Check the internet connection, then refresh.</p><button class="btn pri" data-a="refresh">Refresh prices</button>`;cur='';return}
+  const h=(location.hash||'#desk').slice(1);cur=V[h]?h:'desk';document.querySelectorAll('nav a[href^="#"]').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+cur));el('view').innerHTML=V[cur].shell();el('view').scrollTop=0;render()}
+function render(){if(!S||!S.ready||!cur){route();return}tape();V[cur].dyn()}
+function dialog(html){el('dlgBody').innerHTML=html;el('dlg').classList.add('on')}
+function loadTicket(f,idea){location.hash='#trade';setTimeout(()=>{tkIdea=idea||null;for(const k in f)if(el(k))el(k).value=f[k];tkCheck();el('tk').scrollIntoView()},0)}
+/* ============ events ============ */
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='refresh'){b.disabled=true;try{S=await api('/refresh',{});cur?render():route()}catch(e){toast(e.message)}b.disabled=false}
+  else if(a==='flat'){const q=+b.dataset.q;const li=S.ideas.find(i=>i.pod===b.dataset.pod&&i.sym===b.dataset.sym&&i.status==='Live');loadTicket({tPod:b.dataset.pod,tSym:b.dataset.sym,tSide:q>0?'Sell':'Buy',tQty:Math.abs(q),tUsd:'',tNote:'Close position'},li&&li.id)}
+  else if(a==='pick'){el('tSym').value=b.dataset.sym;tkCheck();el('tQty').focus()}
+  else if(a==='cancel')act('/cancel',{id:+b.dataset.id},'Order cancelled');
+  else if(a==='reinstate')act('/reinstate',{pod:b.dataset.pod},'Pod reinstated');
+  else if(a==='stTog')act('/strategy',{id:b.dataset.id,on:b.dataset.on==='1'},'Strategy updated');
+  else if(a==='iAct')act('/idea/act',{id:+b.dataset.id,action:b.dataset.act});
+  else if(a==='iCloseAsk'){const i=S.ideas.find(x=>x.id==b.dataset.id);dialog(`<h2>Close ${esc(i.sym)}</h2><p>Pitch P&amp;L: <b class="${ud(i.pnl)}">${$s(i.pnl)}</b>. Write one line on what this trade taught you. It is kept with the pitch.</p><form id="lsF"><input id="lsTxt" maxlength="300" placeholder="What would you do differently?" data-id="${i.id}"><div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" type="submit">Close the pitch</button><button class="btn" type="button" data-a="dlgX">Cancel</button></div></form>`);el('lsTxt').focus()}
+  else if(a==='iTkt'){const i=S.ideas.find(x=>x.id==b.dataset.id);await act('/idea/act',{id:i.id,action:'live'});loadTicket({tPod:i.pod,tSym:i.sym,tSide:i.dir==='Long'?'Buy':'Sell',tQty:i.size||'',tNote:i.title},i.id)}
+  else if(a==='rDel')act('/unrestrict',{sym:b.dataset.sym},'Removed from the restricted list');
+  else if(a==='dlgX')el('dlg').classList.remove('on');
+  else if(a==='rsGo'){el('dlg').classList.remove('on');act('/reset',{},'Fund reset to $10M in cash')}});
+document.addEventListener('submit',async ev=>{ev.preventDefault();const id=ev.target.id,v=k=>el(k).value.trim();
+  if(id==='tk'){const o=tkRead();if(!o.qty){toast('Enter a quantity or a dollar amount.');return}const r=await act('/trade',o);if(r&&r.ok){el('tQty').value='';el('tUsd').value='';tkIdea=null}tkCheck()}
+  else if(id==='lsF'){const t=el('lsTxt');if(await act('/idea/act',{id:+t.dataset.id,action:'close',lesson:t.value.trim()},'Pitch closed'))el('dlg').classList.remove('on')}
+  else if(id==='capF'){if(await act('/capital',{pod:v('cPod'),amount:+v('cAmt')},'Capital set'))el('cAmt').value=''}
+  else if(id==='idF'){if(await act('/idea',{sym:v('iSym').toUpperCase(),dir:v('iDir'),pod:v('iPod'),title:v('iTitle'),thesis:v('iThesis'),variant:v('iVar'),catalyst:v('iCat'),cdate:v('iDate'),target:+v('iTgt'),stop:+v('iStop'),conv:+v('iConv')},'Pitch submitted for your decision'))ev.target.reset()}
+  else if(id==='rsF'){if(await act('/restrict',{sym:v('rSym').toUpperCase(),reason:v('rWhy')},'Added to the restricted list'))ev.target.reset()}
+  else if(id==='mnF'){if(await act('/mnpi',{sym:v('mSym').toUpperCase(),src:v('mSrc'),what:v('mWhat')},'Logged and restricted'))ev.target.reset()}});
+document.addEventListener('click',ev=>{if(ev.target.id==='bRepCopy'&&navigator.clipboard)navigator.clipboard.writeText(el('rep').textContent).then(()=>toast('Report copied'),()=>toast('Copy was blocked. Select the text and copy it.'))});
+document.addEventListener('input',ev=>{if(ev.target.id==='tSym'||ev.target.id==='tPod')tkIdea=null;if(ev.target.closest('#tk'))tkCheck()});
+el('bReset').onclick=()=>dialog(`<h2>Reset the fund</h2><p>This erases every position, order, pitch and the whole record, and starts again with $10M in cash. It cannot be undone.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" data-a="rsGo">Erase and start flat</button><button class="btn" data-a="dlgX">Cancel</button></div>`);
+window.addEventListener('hashchange',route);
+window.addEventListener('resize',()=>{if(cur)render()});
+pull();setInterval(()=>{if(!document.hidden&&!document.activeElement.closest('form'))pull()},30000);
+</script>
+</body>
+</html>

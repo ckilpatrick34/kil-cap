@@ -37,6 +37,7 @@ class Terminal:
     def __init__(self, settings: Settings = SETTINGS, *, public: PublicClient | None = None,
                  start_loops: bool = True, ledger_path: str | None = None):
         self.s = settings
+        self.loops_started = start_loops
         settings.data_dir.mkdir(parents=True, exist_ok=True)
         self.ledger = Ledger(ledger_path or settings.db_path)
         self.registry = Registry(settings.mlb_model_dir)
