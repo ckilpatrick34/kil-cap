@@ -1,0 +1,63 @@
+# Research only: "time portal" NFL forecast test. Runs on the claude/ research branch, never touches
+# main, the site or the state branch. Results go to the epochal-data branch.
+# Default source is FREE (injury report + GDELT + Wayback, no key). Optional: repo secret EPOCHAL_API_KEY
+# with input source=epochal for the paid portal; ANTHROPIC_API_KEY for model forecasts (else Claude forecasts
+# the exported BLIND_PACK.md in-session and commits forecasts.csv to epochal-data).
+name: epochal-nfl
+on:
+  push:
+    branches: ["claude/project-thread-sftxz1"]
+    paths: ["kil_capital/research/epochal_nfl.py", "kil_capital/research/free_portal.py", ".github/workflows/epochal-nfl.yml"]
+  workflow_dispatch:
+    inputs:
+      max_games: {description: "Games to run (0 = all of 2026 so far)", default: "0"}
+      source: {description: "free or epochal", default: "free"}
+      minutes: {description: "Dossier time budget in minutes", default: "150"}
+      max_requests: {description: "Epochal request cap for this run", default: "90"}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      OUT: epochal_data
+      MAX_GAMES: ${{ inputs.max_games || '0' }}
+      SOURCE: ${{ inputs.source || 'free' }}
+      MINUTES: ${{ inputs.minutes || '150' }}
+      MAX_REQUESTS: ${{ inputs.max_requests || '90' }}
+      EPOCHAL_API_KEY: ${{ secrets.EPOCHAL_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install httpx && { [ -z "$EPOCHAL_API_KEY" ] || pip install epochal-api==0.1.2; }
+      - name: Inputs (nflverse schedule, earlier results, Kalshi candles)
+        run: |
+          curl -sL -o games.csv https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv
+          git fetch -q origin football-data && mkdir -p fd && for f in markets candles; do git show origin/football-data:$f.jsonl.gz > fd/$f.jsonl.gz; done
+          if git fetch -q origin epochal-data; then mkdir -p $OUT && git --work-tree=$OUT checkout origin/epochal-data -- . && git reset -q; fi
+          ls -la $OUT || true
+      - name: Dossiers (free portal, or Epochal if source=epochal and the key exists)
+        if: env.SOURCE == 'free' || env.EPOCHAL_API_KEY != ''
+        run: python -m kil_capital.research.epochal_nfl dossier games.csv
+      - name: Coverage and blind pack
+        if: always()
+        run: |
+          python -m kil_capital.research.epochal_nfl coverage games.csv || true
+          python -m kil_capital.research.epochal_nfl export games.csv || true
+          [ -f $OUT/forecasts.csv ] && python -m kil_capital.research.epochal_nfl import games.csv || true
+      - name: Forecasts (model)
+        if: env.ANTHROPIC_API_KEY != ''
+        run: python -m kil_capital.research.epochal_nfl forecast games.csv
+      - name: Score
+        run: python -m kil_capital.research.epochal_nfl score games.csv fd || true
+      - name: Save to epochal-data branch
+        if: always()
+        run: |
+          [ -d $OUT ] || { echo "nothing to save (no keys yet)"; exit 0; }
+          cd $OUT && rm -rf .git && git init -q && git checkout -q -b epochal-data
+          git config user.name kil-bot && git config user.email kil-bot@users.noreply.github.com
+          git add -A && git commit -qm "epochal data $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" epochal-data
