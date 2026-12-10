@@ -167,6 +167,8 @@ market-impact cost.
 - **Carry:** each new day charges shorts an assumed 0.5% a year to borrow and longs above a pod's capital an assumed
   5% a year to finance (`BORROW`, `FINANCE` in `engine.py`).
 - **Fitted beta:** market beta per symbol is the slope of its daily returns on SPY's over the last 250 trading days.
+- **Pitch results:** trades loaded from a pitch are tracked against it, so each pitch shows its own P&L. Closed
+  pitches feed a scorecard by conviction level, and Performance shows a monthly returns table.
 - **Daily report:** the Daily report tab shows the end-of-day note; a copy is saved to `data/pod_reports/` once a day
   after the 4pm close. While the Terminal runs, the book is re-marked every minute even with the page closed.
 

@@ -22,6 +22,7 @@ class OrderIn(BaseModel):
     type: str = Field(default="Market", max_length=6)
     limit: float = Field(default=0, ge=0, le=1e9)
     note: str = Field(default="", max_length=200)
+    idea: Optional[int] = None
 
 
 class CapitalIn(BaseModel):

@@ -171,6 +171,31 @@ def test_stop_alert_and_daily_report(fund, tmp_path):
     assert (tmp_path / "pod_reports" / "2026-12-09.md").read_text().startswith("# Kil Capital pod fund: 2026-12-09")
 
 
+def test_pitch_keeps_its_own_result_and_scorecard(fund):
+    fund.add_idea({"sym": "AAPL", "dir": "Long", "pod": "axe", "title": "t", "target": 120, "stop": 95, "conv": 4})
+    iid = fund.S["ideas"][0]["id"]
+    fund.submit(order(idea=iid))
+    fund.submit(order(sym="MSFT", idea=iid))                            # wrong symbol for this pitch: not attributed
+    fund.source.last["AAPL"] = 110.0
+    fund.submit(order(side="Sell", idea=iid))
+    idea = fund.snapshot()["ideas"][0]
+    assert idea["held"] == 0 and 9_900 < idea["pnl"] < 10_000           # ~$10 a share on 1,000, less costs
+    fund.idea_action(iid, "close")
+    sc = fund.scorecard()
+    assert sc["all"] == {"n": 1, "wins": 1, "pnl": pytest.approx(idea["pnl"]), "avg": pytest.approx(idea["pnl"])}
+    assert sc["by_conv"][4]["n"] == 1 and sc["by_conv"][3]["n"] == 0
+
+
+def test_monthly_returns_compound(fund):
+    fund.submit(order(qty=5000))
+    for day, px in ((1, 102.0), (2, 101.0)):
+        fund.clock.t = OPEN + day * 86400
+        fund.source.last["AAPL"] = px
+        fund.refresh()
+    m = fund.months()
+    assert [x["m"] for x in m] == ["2026-12"] and m[0]["ret"] == pytest.approx(fund.nav() / fund.S["recs"][0]["nav"] - 1, rel=1e-9)
+
+
 def test_capital_cannot_exceed_the_fund(fund):
     with pytest.raises(OrderError):
         fund.set_capital("axe", 9_000_000)

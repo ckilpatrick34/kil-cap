@@ -406,7 +406,8 @@ class PodFund:
             raise OrderError("Quantity must be above zero.")
         if typ == "Limit" and not (limit > 0 and math.isfinite(limit)):
             raise OrderError("A limit order needs a limit price.")
-        return {"pod": pod, "sym": sym, "side": side, "qty": qty, "type": typ, "limit": limit, "note": str(o.get("note") or "")[:200]}
+        idea = next((i["id"] for i in self.S["ideas"] if i["id"] == o.get("idea") and i["pod"] == pod and i["sym"] == sym), None)
+        return {"pod": pod, "sym": sym, "side": side, "qty": qty, "type": typ, "limit": limit, "note": str(o.get("note") or "")[:200], "idea": idea}
 
     def check(self, o):
         """Every pre-trade check, in order.  `ok` is False if any fails; the order is then blocked."""
@@ -498,6 +499,18 @@ class PodFund:
             ps.pop(o["sym"], None)
         fee = o["qty"] * px * .00005
         st["fees"] += fee
+        idea = next((i for i in self.S["ideas"] if i["id"] == o.get("idea")), None)
+        if idea:                                                  # keep each pitch's own result, so it can be judged later
+            q, avg = idea.get("q", 0.0), idea.get("avg", 0.0)
+            if q == 0 or (q > 0) == (sgn > 0):
+                idea["avg"], idea["q"] = (avg * abs(q) + px * o["qty"]) / (abs(q) + o["qty"]), q + sgn * o["qty"]
+            else:
+                closed = min(o["qty"], abs(q))
+                idea["real"] = idea.get("real", 0.0) + closed * (px - avg) * (1 if q > 0 else -1)
+                idea["q"] = round(q + sgn * o["qty"], 4)
+                if idea["q"] and (idea["q"] > 0) == (sgn > 0):
+                    idea["avg"] = px
+            idea["cost"] = idea.get("cost", 0.0) + fee
         self.S["fills"].insert(0, {"id": o["id"], "t": self._stamp(), "pod": o["pod"], "sym": o["sym"], "side": o["side"],
                                    "qty": o["qty"], "px": px, "fee": fee, "note": o.get("note", "")})
         del self.S["fills"][300:]
@@ -595,7 +608,25 @@ class PodFund:
         up, risk = (i["target"] / px - 1) * sg, (px / i["stop"] - 1) * sg
         d = abs(px - i["stop"])
         size = math.floor(self.S["st"][i["pod"]]["cap"] * .001 * i["conv"] / d) if d > 0 else 0
-        return {**i, "last": px, "up": up, "risk": risk, "rr": up / risk if risk > 0 else 0.0, "size": size}
+        pnl = i.get("real", 0.0) - i.get("cost", 0.0) + i.get("q", 0.0) * (px - i.get("avg", 0.0))
+        return {**i, "last": px, "up": up, "risk": risk, "rr": up / risk if risk > 0 else 0.0, "size": size, "pnl": pnl, "held": i.get("q", 0.0)}
+
+    def scorecard(self):
+        """How closed pitches actually did, overall and by conviction.  Only pitches that were traded count."""
+        done = [self._idea_view(i) for i in self.S["ideas"] if i["status"] == "Closed" and (i.get("real") or i.get("cost"))]
+        def row(xs):
+            n = len(xs)
+            return {"n": n, "wins": sum(x["pnl"] > 0 for x in xs), "pnl": sum(x["pnl"] for x in xs),
+                    "avg": sum(x["pnl"] for x in xs) / n if n else 0.0}
+        return {"all": row(done), "by_conv": {c: row([x for x in done if x["conv"] == c]) for c in range(1, 6)}}
+
+    def months(self):
+        """Compounded return per calendar month, the table an investor asks for first."""
+        out, R = {}, self.S["recs"]
+        for i in range(1, len(R)):
+            m = R[i]["d"][:7]
+            out[m] = (1 + out.get(m, 0.0)) * (1 + R[i]["pnl"] / R[i - 1]["nav"]) - 1
+        return [{"m": m, "ret": r} for m, r in sorted(out.items())]
 
     def _alerts(self, pods):
         a = []
@@ -702,7 +733,7 @@ class PodFund:
                 "top": sorted(m.items(), key=lambda x: -abs(x[1]))[:8],
                 "liq": sorted(((s, abs(n) / (.2 * self.adv[s])) for s, n in m.items() if self.adv.get(s)), key=lambda x: -x[1])[:6],
                 "recs": [{"d": x["d"], "nav": x["nav"], "pnl": x["pnl"], "beta": x["beta"]} for x in R],
-                "ideas": [self._idea_view(i) for i in S["ideas"]], "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
+                "ideas": [self._idea_view(i) for i in S["ideas"]], "scorecard": self.scorecard(), "months": self.months(), "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
                 "alerts": self._alerts(pods), "gates": gates, "fees": {"mgmt": mg, "inc": inc, "net": nv - START - mg - inc},
                 "symbols": [{"sym": s, "name": U[s][1]} for s in SYMS if s in self.px]}
 
