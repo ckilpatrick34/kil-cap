@@ -176,5 +176,7 @@ market-impact cost.
 - **Daily report:** the Daily report tab shows the end-of-day note; a copy is saved to `data/pod_reports/` once a day
   after the 4pm close. While the Terminal runs, the book is re-marked every minute even with the page closed.
 
+See `docs/PATH_TO_A_REAL_FUND.md` for the sourced checklist from paper fund to a fund that takes outside money.
+
 Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
 (page). State: `data/pods.json`. Tests: `tests/test_pods.py`.
