@@ -296,7 +296,8 @@ class TrendSource(FakeSource):
     """260 days: SPY and GLD rise every day (above their 200-day average), everything else is flat."""
     def __init__(self, clock=None):
         super().__init__(clock)
-        self.dates = [f"d{i:03d}" for i in range(260)]
+        from datetime import date, timedelta
+        self.dates = [(date(2026, 12, 8) - timedelta(days=259 - i)).isoformat() for i in range(260)]
         self.close = {s: [100.0 + (i * (.1 + .02 * (i % 2)) if s in ("SPY", "GLD") else -.5 * (i % 2)) for i in range(260)] for s in SYMS}
         self.last = {s: self.close[s][-1] for s in SYMS}
 
@@ -353,3 +354,47 @@ def test_strategy_switch_over_http(client):
     assert c.post("/api/pods/strategy", json={"id": "trend", "on": True}).status_code == 403
     r = c.post("/api/pods/strategy", json={"id": "momentum", "on": True}, headers={"X-Kil-Token": "tok"})
     assert r.status_code == 400 and "did not pass" in r.json()["detail"]
+
+
+# ---- stricter backtest, live tracking, capital rule, cloud runner -----------------------------
+def test_backtest_trades_a_day_late_and_charges_shorts():
+    from kil_capital.pods.strategies import simulate
+    dates = [f"2020-01-{d:02d}" for d in range(1, 12)]
+    close = {"A": [100.0, 100, 100, 200, 200, 200, 200, 200, 200, 200, 200]}
+    st = {"period": "monthly", "universe": ["A"], "fn": lambda h: {"A": 1.0}}
+    curve = simulate(st, dates, close, {"A": "EQ"}, start="2020-01-03")
+    assert curve[-1][1] < 1.0 and curve[-1][1] == pytest.approx(1 - 5 / 1e4)      # decided on the 3rd, bought on the 4th AFTER the jump
+    short = simulate({**st, "fn": lambda h: {"A": -1.0}}, dates, close, {"A": "EQ"}, start="2020-01-03")
+    assert short[-1][1] < curve[-1][1]                                              # the short also pays borrow every day
+
+
+def test_live_tracking_compares_the_pod_with_the_tested_rule(auto):
+    auto.set_strategy("trend", True)
+    t = next(x for x in auto.snapshot()["strategies"]["list"] if x["id"] == "trend")["track"]
+    assert t == {"days": 1, "ready": False} or (t and not t["ready"])               # not enough days yet, and it says so
+
+
+def test_capital_rule_waits_for_a_record_then_moves_capital_to_what_worked(fund):
+    assert not fund.allocation()["ready"]
+    with pytest.raises(OrderError):
+        fund.apply_allocation()
+    R = fund.S["recs"]
+    for i in range(1, 25):                                                          # 24 days: axe earns steadily, lse loses steadily
+        R.append({"d": f"2026-11-{i:02d}", "nav": START, "pnl": 0.0, "beta": 0.0, "beta0": 0.0, "spy0": 100.0,
+                  "pods": {"axe": 1000.0 * i + (50 if i % 2 else 0), "lse": -1000.0 * i - (50 if i % 2 else 0)}})
+    rows = {r["pod"]: r for r in fund.allocation()["rows"]}
+    assert rows["axe"]["target"] == 3.0e6 and rows["lse"]["target"] == 1.0e6        # 1.5x and 0.5x of the 2.0M start
+    assert rows["macro"]["target"] == rows["macro"]["cap"]                          # a pod that never traded is left alone
+    fund.apply_allocation()
+    assert fund.S["st"]["axe"]["cap"] == 3.0e6 and sum(x["cap"] for x in fund.S["st"].values()) <= START
+
+
+def test_cloud_run_switches_on_only_passed_rules_and_reports_new_alerts_once(auto, tmp_path):
+    from kil_capital.pods.daily import run
+    auto.restrict("SPY", "test")
+    new = run(tmp_path / "book", fund=auto, config={"strategies": ["trend", "momentum"]})
+    assert auto.S["auto"]["trend"]["on"] and not auto.S["auto"].get("momentum", {}).get("on")
+    assert any("blocked" in x and "SPY" in x for x in new) and (tmp_path / "book" / "alerts.md").exists()
+    assert (tmp_path / "book" / "latest.md").read_text().startswith("# Kil Capital pod fund")
+    assert run(tmp_path / "book", fund=auto, config={"strategies": ["trend"]}) == []    # same alert is not sent twice
+    assert not (tmp_path / "book" / "alerts.md").exists()

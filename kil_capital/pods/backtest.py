@@ -14,8 +14,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .engine import U
-from .strategies import GATE, STRATEGIES
+from .strategies import GATE, STRATEGIES, simulate
 
+CLS = {s: u[2] for s, u in U.items()}
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "backtest_results.json"
 
@@ -27,32 +28,6 @@ def download(syms, start="2014-01-01"):
     days = c["SPY"].dropna().index
     c = c.ffill().reindex(days)
     return [d.strftime("%Y-%m-%d") for d in days], {s: [None if x != x else float(x) for x in c[s]] for s in syms}
-
-
-def simulate(strat, dates, close, start="2015-01-02"):
-    """Daily equity curve.  Holdings drift with prices between rebalances; each rebalance pays GATE cost on dollars traded."""
-    weekly, cost = strat["period"] == "weekly", GATE["cost_bps"] / 1e4
-    eq, hold, out, last_key = 1.0, {}, [], None
-    for t in range(1, len(dates)):
-        day_ret = sum(v * (close[s][t] / close[s][t - 1] - 1) for s, v in hold.items() if close[s][t] and close[s][t - 1])
-        hold = {s: v * (close[s][t] / close[s][t - 1]) for s, v in hold.items() if close[s][t] and close[s][t - 1]}
-        eq += day_ret
-        d = datetime.strptime(dates[t], "%Y-%m-%d")
-        key = d.isocalendar()[:2] if weekly else (d.year, d.month)
-        if dates[t] >= start and key != last_key:                 # first trading day of the week / month, at the close
-            last_key = key
-            hist = {}
-            for s in strat["universe"]:
-                h = [x for x in close[s][:t + 1] if x]
-                if len(h) == sum(1 for x in close[s][:t + 1] if x) and close[s][t]:
-                    hist[s] = h[-260:]
-            target = {s: w * eq for s, w in strat["fn"](hist).items() if s in hist}
-            traded = sum(abs(target.get(s, 0.0) - hold.get(s, 0.0)) for s in set(target) | set(hold))
-            eq -= traded * cost
-            hold = {s: v for s, v in target.items() if v}
-        if dates[t] >= start:
-            out.append((dates[t], eq))
-    return out
 
 
 def stats(curve):
@@ -83,13 +58,15 @@ def main():  # pragma: no cover - needs the network
     dates, close = download(syms)
     res = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "from": dates[0], "to": dates[-1], "gate": GATE, "strategies": {}}
     for st in STRATEGIES:
-        res["strategies"][st["id"]] = judge(simulate(st, dates, close))
+        res["strategies"][st["id"]] = judge(simulate(st, dates, close, CLS))
     spy = [(d, c) for d, c in zip(dates, close["SPY"]) if d >= "2015-01-02"]
     res["spy"] = {"in_sample": stats([x for x in spy if x[0] < GATE["split"]]), "out_of_sample": stats([x for x in spy if x[0] >= GATE["split"]])}
     RESULTS.write_text(json.dumps(res, indent=1))
     f = lambda x: f"{x['sharpe']:.2f} | {x['cagr']:+.1%} | {x['mdd']:.1%} | {x['vol']:.1%}"
     L = ["# Pod strategy backtests", "", f"Real daily prices from Yahoo, {res['from']} to {res['to']}. Generated {res['generated']}.", "",
-         f"**The gate, fixed before any result was seen:** judged only on {GATE['split'][:4]} onward, after {GATE['cost_bps']} basis points on every dollar traded. "
+         f"**The pass mark, fixed before any result was seen:** judged only on {GATE['split'][:4]} onward. Each rule reads prices at one "
+         "day's close and trades at the next day's close. Every dollar traded pays 3 to 10 basis points depending on the asset, "
+         "shorts pay a yearly borrow fee (0.5% for stocks and funds, 5% for the VIX fund and crypto) and borrowed money costs 5% a year. "
          f"A strategy passes with out-of-sample Sharpe of at least {GATE['oos_sharpe']}, max drawdown better than {GATE['oos_mdd']:.0%}, and a positive in-sample Sharpe. "
          "A strategy that fails cannot be switched on in the pod fund.", "",
          "| Strategy | Period | Sharpe | Yearly return | Max drawdown | Volatility | Verdict |", "|---|---|---:|---:|---:|---:|---|"]
@@ -100,8 +77,8 @@ def main():  # pragma: no cover - needs the network
     L.append(f"| S&P 500 (SPY), for scale | {GATE['split'][:4]} onward | {f(res['spy']['out_of_sample'])} | |")
     L += ["", "## What these numbers do not show", "",
           "- The stock list is today's large companies. Companies that failed or shrank are missing, which flatters any stock strategy.",
-          "- Returns are on capital the strategy was allowed to use, with no borrow or financing cost.",
-          "- Two strategies were tested once each with the rules as first written. Nothing was tuned, so nothing was fitted, but two tests is also a small sample.",
+          "- Fills are at the closing price. A real order moves the price a little; the flat cost only roughly covers that.",
+          f"- {len(STRATEGIES)} rules were each tested once, as first written. Nothing was tuned. Even so, test enough rules and one will pass by luck, so a pass is weaker evidence than it looks.",
           "- A pass means the rule held up on years it was not designed on. It is not a forecast.", ""]
     out = HERE.parent.parent / "reports" / "PODS_BACKTEST.md"
     out.write_text("\n".join(L))

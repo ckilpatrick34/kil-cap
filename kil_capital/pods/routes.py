@@ -142,6 +142,10 @@ def register(app, fund: PodFund, token: str, audit=None, autorefresh: bool = Fal
     def pods_strategy(b: StrategyIn):
         return run("strategy", b.model_dump(), lambda: app.state.pods.set_strategy(b.id, b.on))
 
+    @app.post("/api/pods/allocate")
+    def pods_allocate():
+        return run("allocate", {}, lambda: app.state.pods.apply_allocation())
+
     @app.post("/api/pods/restrict")
     def pods_restrict(b: RestrictIn):
         return run("restrict", b.model_dump(), lambda: app.state.pods.restrict(b.sym, b.reason))
