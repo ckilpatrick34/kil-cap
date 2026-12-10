@@ -8,10 +8,22 @@ from kil_capital.api.terminal import Terminal
 from kil_capital.pods.engine import START, SYMS, OrderError, PodFund
 
 
+OPEN = 1796832000.0     # Wed 2026-12-09 11:00 New York: the stock market is open
+
+
+class Clock:
+    def __init__(self, t=OPEN):
+        self.t = t
+
+    def __call__(self):
+        return self.t
+
+
 class FakeSource:
     name = "fake"
 
-    def __init__(self):
+    def __init__(self, clock=None):
+        self.clock = clock or Clock()
         # 60 business days; every symbol alternates +1% / -1% so history is known exactly
         self.dates = [f"2026-09-{d:02d}" for d in range(1, 31)] + [f"2026-10-{d:02d}" for d in range(1, 31)]
         self.close = {s: [100.0 * (1.01 if i % 2 else 1.0) for i in range(60)] for s in SYMS}
@@ -21,12 +33,14 @@ class FakeSource:
     def fetch(self, syms):
         if self.fail:
             raise RuntimeError("source down")
-        return {"dates": self.dates, "close": self.close, "adv": {s: 1e9 for s in syms}, "last": dict(self.last)}
+        return {"dates": self.dates, "close": self.close, "adv": {s: 1e9 for s in syms}, "last": dict(self.last),
+                "spy_ts": self.clock()}
 
 
 @pytest.fixture
 def fund(tmp_path):
-    f = PodFund(tmp_path / "pods.json", source=FakeSource(), refresh_s=0, clock=lambda: 1796850000.0)
+    clock = Clock()
+    f = PodFund(tmp_path / "pods.json", source=FakeSource(clock), refresh_s=0, clock=clock)
     f.refresh()
     return f
 
@@ -109,6 +123,54 @@ def test_limit_order_rests_then_fills_at_limit(fund):
     assert fund.S["pos"]["axe"]["AAPL"] == {"q": 1000.0, "avg": 98.0} and fund.S["orders"] == []
 
 
+def test_closed_market_queues_stock_orders_until_the_open(fund):
+    fund.clock.t = OPEN + 7 * 3600                                      # 18:00 New York
+    r = fund.submit(order())
+    assert r["ok"] and "queued" in r["message"] and "AAPL" not in fund.S["pos"]["axe"]
+    assert fund.submit(order(sym="BTC", qty=1))["ok"] and fund.S["pos"]["axe"]["BTC"]["q"] == 1     # crypto trades all hours
+    fund.refresh()
+    assert "AAPL" not in fund.S["pos"]["axe"]                           # still shut: still waiting
+    fund.clock.t = OPEN + 24 * 3600                                     # next morning
+    fund.source.last["AAPL"] = 103.0                                    # it gapped overnight
+    fund.refresh()
+    assert fund.S["pos"]["axe"]["AAPL"]["avg"] > 103.0 and fund.S["orders"] == []     # filled at the open's price, not last night's
+
+
+def test_holiday_reads_as_closed(fund):
+    fund.source.clock = Clock(OPEN - 3 * 86400)                         # SPY has not printed for days
+    fund.refresh()
+    assert not fund.market_open() and "queued" in fund.submit(order())["message"]
+
+
+def test_carry_is_charged_at_the_day_roll(fund):
+    fund.submit(order(side="Sell", qty=5000))                           # $500k short
+    fees = fund.S["st"]["axe"]["fees"]
+    fund.clock.t = OPEN + 24 * 3600
+    fund.refresh()
+    assert fund.S["st"]["axe"]["fees"] - fees == pytest.approx(500_000 * 0.005 / 252, rel=1e-3)
+
+
+def test_beta_is_fitted_from_history(fund):
+    assert fund.beta("AAPL") == pytest.approx(1.0)                      # every fake symbol moves exactly with SPY
+    fund.source.close["TLT"] = [100.0 * (1.0 if i % 2 else 1.01) for i in range(60)]     # moves exactly against it
+    fund.refresh()
+    assert fund.beta("TLT") == pytest.approx(-1.0, rel=1e-2)
+
+
+def test_stop_alert_and_daily_report(fund, tmp_path):
+    fund.add_idea({"sym": "AAPL", "dir": "Long", "pod": "axe", "title": "t", "target": 120, "stop": 95, "conv": 3})
+    fund.idea_action(fund.S["ideas"][0]["id"], "live")
+    fund.submit(order())
+    fund.source.last["AAPL"] = 94.0
+    fund.refresh()
+    assert any("through its stop" in a[1] for a in fund.snapshot()["alerts"])
+    md = fund.report()
+    assert "## Pods" in md and "Principal book" in md and "through its stop" in md and "Buy 1000 AAPL" in md
+    fund.clock.t = OPEN + 5.5 * 3600                                    # 16:30: the close has passed
+    fund.refresh()
+    assert (tmp_path / "pod_reports" / "2026-12-09.md").read_text().startswith("# Kil Capital pod fund: 2026-12-09")
+
+
 def test_capital_cannot_exceed_the_fund(fund):
     with pytest.raises(OrderError):
         fund.set_capital("axe", 9_000_000)
@@ -142,7 +204,8 @@ def test_no_prices_means_not_ready(tmp_path):
 @pytest.fixture
 def client(settings, tmp_path):
     T = Terminal(settings, public=FakePublic([]), start_loops=False)
-    pods = PodFund(tmp_path / "pods.json", source=FakeSource(), refresh_s=0, linked=T.paper_summary)
+    clock = Clock()
+    pods = PodFund(tmp_path / "pods.json", source=FakeSource(clock), refresh_s=0, clock=clock, linked=T.paper_summary)
     return TestClient(create_app(T, token="tok", port=8000, pods=pods), base_url="http://127.0.0.1:8000"), T
 
 

@@ -158,9 +158,17 @@ market-impact cost.
 - **Stops:** a pod 5% below its high-water mark has every limit halved; at 10% it is locked to risk-reducing orders
   until the principal reinstates it.
 - **Risk:** historical value at risk from the last 250 real trading days, sector and factor exposure, six stress
-  scenarios, concentration and days-to-exit. Factor loadings and scenarios are hand-set estimates.
+  scenarios, concentration and days-to-exit. Non-market factor loadings and the scenarios are hand-set estimates.
 - **Idea pipeline, performance (alpha vs beta), compliance (restricted list, inside-information log) and the gates
   a record must pass before real money.**
+- **Market hours:** stock and ETF orders fill only in the regular New York session (and only while SPY is actually
+  printing, so holidays read as closed). An order sent after the close is queued and fills at the next open's price.
+  Crypto trades at any hour.
+- **Carry:** each new day charges shorts an assumed 0.5% a year to borrow and longs above a pod's capital an assumed
+  5% a year to finance (`BORROW`, `FINANCE` in `engine.py`).
+- **Fitted beta:** market beta per symbol is the slope of its daily returns on SPY's over the last 250 trading days.
+- **Daily report:** the Daily report tab shows the end-of-day note; a copy is saved to `data/pod_reports/` once a day
+  after the 4pm close. While the Terminal runs, the book is re-marked every minute even with the page closed.
 
 Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
 (page). State: `data/pods.json`. Tests: `tests/test_pods.py`.

@@ -323,7 +323,8 @@ def create_app(terminal: Terminal | None = None, token: str | None = None, port:
     # ---- pod fund (paper money on real prices; no broker, no keys) -------------------------------
     from ..pods.engine import PodFund
     from ..pods.routes import register as register_pods
-    register_pods(app, pods or PodFund(T.s.data_dir / "pods.json", linked=T.paper_summary), TOKEN, audit=T.ledger.audit)
+    register_pods(app, pods or PodFund(T.s.data_dir / "pods.json", linked=T.paper_summary), TOKEN, audit=T.ledger.audit,
+                  autorefresh=pods is None and T.loops_started)
 
     return app
 

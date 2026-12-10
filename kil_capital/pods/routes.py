@@ -67,8 +67,20 @@ class MnpiIn(BaseModel):
     what: str = Field(max_length=400)
 
 
-def register(app, fund: PodFund, token: str, audit=None):
+def register(app, fund: PodFund, token: str, audit=None, autorefresh: bool = False):
     app.state.pods = fund
+    if autorefresh:      # keep marking the book while the page is closed: stops, queued orders and the daily record
+        import threading
+        import time
+
+        def loop():
+            while True:
+                time.sleep(60)
+                try:
+                    app.state.pods.refresh()
+                except Exception:
+                    pass
+        threading.Thread(target=loop, name="kil-pods", daemon=True).start()
 
     def run(action: str, detail: dict, fn):
         try:
@@ -86,6 +98,10 @@ def register(app, fund: PodFund, token: str, audit=None):
     @app.get("/api/pods")
     def pods_state():
         return app.state.pods.snapshot()
+
+    @app.get("/api/pods/report")
+    def pods_report():
+        return {"markdown": app.state.pods.report()}
 
     @app.post("/api/pods/check")
     def pods_check(o: OrderIn):

@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 START = 10_000_000.0
 FIRM_GROSS_X = 4.0
 SOFT, HARD = -0.05, -0.10          # pod drawdown from high-water mark: halve limits / lock
+BORROW, FINANCE = 0.005, 0.05      # assumed yearly cost of borrowing shorts / financing longs above pod capital
+STALE_S = 20 * 60                  # no SPY bar for this long during the session means the market is shut (holiday)
 NY = ZoneInfo("America/New_York")
 
 # symbol: (yahoo ticker, name, class, sector, factor loadings).  Loadings are hand-set estimates used for the
@@ -110,7 +112,9 @@ class YahooSource:
     def fetch(self, syms):
         import yfinance as yf
         tick = {U[s][0]: s for s in syms}
-        d = yf.download(list(tick), period="1y", interval="1d", auto_adjust=True, progress=False, threads=True)
+        if not getattr(self, "_daily", None) or time.time() - self._daily[0] > 1800:      # a year of bars changes slowly; spare Yahoo
+            self._daily = (time.time(), yf.download(list(tick), period="1y", interval="1d", auto_adjust=True, progress=False, threads=True))
+        d = self._daily[1]
         close, vol = d["Close"].rename(columns=tick), d["Volume"].rename(columns=tick)
         days = close["SPY"].dropna().index                      # business days; crypto trades weekends too
         close, vol = close.ffill().reindex(days), vol.reindex(days)
@@ -125,6 +129,8 @@ class YahooSource:
             out["adv"][s] = float(dv.mean()) if len(dv) and dv.mean() > 0 else 0.0
             last = m[s].dropna() if s in m else []
             out["last"][s] = float(last.iloc[-1]) if len(last) else c[-1]
+        spy = m["SPY"].dropna() if "SPY" in m else []
+        out["spy_ts"] = spy.index[-1].timestamp() if len(spy) else 0.0
         return out
 
 
@@ -134,7 +140,7 @@ class PodFund:
         self.refresh_s, self.clock = refresh_s, clock
         self._lock = threading.RLock()
         self.px, self.hist, self.adv, self.dates = {}, {}, {}, []
-        self.last_ok, self.error, self._rets = 0.0, None, {}
+        self.last_ok, self.error, self._rets, self._beta, self.spy_ts = 0.0, None, {}, {}, 0.0
         self.S = self._load()
 
     # ---- state ------------------------------------------------------------------------------
@@ -180,7 +186,8 @@ class PodFund:
                 if "SPY" not in d["close"]:
                     raise RuntimeError("price source returned no SPY history")
                 self.dates, self.hist, self.adv, self.px = d["dates"], d["close"], d["adv"], d["last"]
-                self._rets, self.last_ok, self.error = {}, self.clock(), None
+                self._rets, self._beta, self.last_ok, self.error = {}, {}, self.clock(), None
+                self.spy_ts = float(d.get("spy_ts") or 0.0)
             except Exception as e:  # keep the last good prices and say so
                 self.error = f"{type(e).__name__}: {e}"[:300]
                 if not self.px:
@@ -197,6 +204,20 @@ class PodFund:
     def _stamp(self):
         return datetime.fromtimestamp(self.clock(), NY).strftime("%Y-%m-%d %H:%M")
 
+    def market_open(self):
+        """US stock session: weekday 9:30-16:00 New York, and SPY actually printing (so holidays read as shut)."""
+        d = datetime.fromtimestamp(self.clock(), NY)
+        mins = d.hour * 60 + d.minute
+        return d.weekday() < 5 and 570 <= mins < 960 and self.clock() - self.spy_ts <= STALE_S
+
+    def can_fill(self, sym):
+        return U[sym][2] == "CRYPTO" or self.market_open()
+
+    def _slip(self, o):
+        px = self.px[o["sym"]]
+        bps = SPREAD_BPS.get(U[o["sym"]][2], 2) + 10 * math.sqrt(o["qty"] * px / max(self.adv.get(o["sym"], 0.0), 1.0))
+        return px * (1 + (1 if o["side"] == "Buy" else -1) * bps / 1e4)
+
     def _prev_close(self, s):
         h = self.hist[s]
         return h[-2] if self.dates and self.dates[-1] >= self._today() and len(h) > 1 else h[-1]
@@ -205,11 +226,11 @@ class PodFund:
         """Mark the book: fill crossed limit orders, update today's record, high-water marks and stops."""
         S = self.S
         for o in S["orders"]:
-            if o["status"] == "Working" and o["sym"] in self.px:
+            if o["status"] == "Working" and o["sym"] in self.px and self.can_fill(o["sym"]):
                 p = self.px[o["sym"]]
-                if p <= o["limit"] if o["side"] == "Buy" else p >= o["limit"]:
+                if o.get("queued") or (p <= o["limit"] if o["side"] == "Buy" else p >= o["limit"]):
                     if self.check(o)["ok"]:
-                        self._fill(o, o["limit"])
+                        self._fill(o, self._slip(o) if o.get("queued") else o["limit"])
                     else:
                         o["status"] = "Rejected"
                         S["log"].insert(0, {"t": self._stamp(), "x": f"Working order {o['side']} {o['sym']} rejected at fill: limits changed"})
@@ -219,6 +240,12 @@ class PodFund:
         if not S["recs"]:
             S["recs"].append({"d": today, "nav": START, "pnl": 0.0, "beta": 0.0, "pods": {}, "beta0": 0.0, "spy0": spy})
         if S["recs"][-1]["d"] != today:
+            for p in PODS:                                        # one day of borrow and financing, charged at the day roll
+                st, m = S["st"][p["id"]], self.pos_map(p["id"])
+                cost = (sum(-n for n in m.values() if n < 0) * BORROW + max(0.0, sum(n for n in m.values() if n > 0) - st["cap"]) * FINANCE) / 252
+                st["fees"] += cost
+                st["carry"] = st.get("carry", 0.0) + cost
+            nv, pods = self.nav(), {p["id"]: self.pod_pnl(p["id"]) for p in PODS}
             S["recs"].append({"d": today, "nav": nv, "pnl": 0.0, "beta": 0.0, "pods": pods,
                               "beta0": self.expo()["beta"], "spy0": self._prev_close("SPY") if "SPY" in self.hist else spy})
         r = S["recs"][-1]
@@ -234,6 +261,15 @@ class PodFund:
                                                                           if now == "locked" else " hit the −5% stop: limits halved")})
             st["last"] = now
         del S["log"][200:]
+        d = datetime.fromtimestamp(self.clock(), NY)
+        if d.weekday() < 5 and d.hour * 60 + d.minute >= 970 and S.get("last_report") != today:   # 16:10 New York
+            try:
+                out = self.path.parent / "pod_reports"
+                out.mkdir(parents=True, exist_ok=True)
+                S["last_report"] = today
+                (out / f"{today}.md").write_text(self.report(fresh=False))
+            except OSError:
+                pass
 
     # ---- book maths -------------------------------------------------------------------------
     def pod_pnl(self, p):
@@ -281,8 +317,8 @@ class PodFund:
             long, short = long + max(n, 0), short + max(-n, 0)
             sec[U[s][3]] = sec.get(U[s][3], 0.0) + n
             for k, v in U[s][4].items():
-                fac[k] = fac.get(k, 0.0) + n * v
-            beta += n * U[s][4].get("mkt", 0.0)
+                fac[k] = fac.get(k, 0.0) + n * (self.beta(s) if k == "mkt" else v)
+            beta += n * self.beta(s)
         return {"long": long, "short": short, "gross": long + short, "net": long - short, "beta": beta, "sec": sec, "fac": fac}
 
     def rets(self, s):
@@ -290,6 +326,20 @@ class PodFund:
             h = self.hist.get(s, [])[-251:]
             self._rets[s] = [h[i] / h[i - 1] - 1 for i in range(1, len(h))]
         return self._rets[s]
+
+    def beta(self, s):
+        """Market beta fitted on real history: slope of the symbol's daily returns on SPY's.  Falls back to the hand-set value."""
+        if s not in self._beta:
+            a, b = self.rets(s), self.rets("SPY")
+            T = min(len(a), len(b))
+            fit = None
+            if T >= 40:
+                a, b = a[-T:], b[-T:]
+                ma, mb = sum(a) / T, sum(b) / T
+                var = sum((x - mb) ** 2 for x in b)
+                fit = sum((x - ma) * (y - mb) for x, y in zip(a, b)) / var if var > 0 else None
+            self._beta[s] = fit if fit is not None else U[s][4].get("mkt", 0.0)
+        return self._beta[s]
 
     def hvar(self, m):
         """Historical value at risk: replay the last ~250 real daily returns against these dollar positions."""
@@ -301,9 +351,9 @@ class PodFund:
         i95, i99 = int(T * .05), max(0, int(T * .01))
         return {"v95": -pl[i95], "v99": -pl[i99], "es": -sum(pl[:i99 + 1]) / (i99 + 1)}
 
-    @staticmethod
-    def scen_pnl(sc, m):
-        return sum(n * max(-.95, min(3.0, sum(U[s][4].get(k, 0.0) * v for k, v in sc["f"].items()))) for s, n in m.items())
+    def scen_pnl(self, sc, m):
+        load = lambda s, k: self.beta(s) if k == "mkt" else U[s][4].get(k, 0.0)
+        return sum(n * max(-.95, min(3.0, sum(load(s, k) * v for k, v in sc["f"].items()))) for s, n in m.items())
 
     def stats(self):
         R = self.S["recs"]
@@ -415,12 +465,13 @@ class PodFund:
             if not r["ok"]:
                 self._save()
                 return {"ok": False, "message": "Order blocked: " + ", ".join(fails), "checks": r["c"]}
-            if o["type"] == "Market":
-                sgn = 1 if o["side"] == "Buy" else -1
-                px = self.px[o["sym"]]
-                bps = SPREAD_BPS.get(U[o["sym"]][2], 2) + 10 * math.sqrt(o["qty"] * px / max(self.adv.get(o["sym"], 0.0), 1.0))
-                self._fill(o, px * (1 + sgn * bps / 1e4))
+            if o["type"] == "Market" and self.can_fill(o["sym"]):
+                self._fill(o, self._slip(o))
                 msg = f"Filled: {o['side']} {o['qty']:g} {o['sym']} at {S['fills'][0]['px']:,.2f}"
+            elif o["type"] == "Market":
+                o["status"], o["queued"] = "Working", True
+                S["orders"].insert(0, o)
+                msg = f"The stock market is closed. {o['side']} {o['qty']:g} {o['sym']} is queued and fills at the next open."
             else:
                 o["status"] = "Working"
                 S["orders"].insert(0, o)
@@ -564,7 +615,7 @@ class PodFund:
                     a.append(["no", f"{p['name']} holds {s}, which is on the restricted list"])
         w = len(self.S["orders"])
         if w:
-            a.append(["nu", f"{w} limit order{'s' if w > 1 else ''} working"])
+            a.append(["nu", f"{w} order{'s' if w > 1 else ''} waiting to fill"])
         today = self._today()
         for i in self.S["ideas"]:
             if i["status"] in ("Live", "Approved") and i.get("cdate"):
@@ -574,14 +625,22 @@ class PodFund:
                     continue
                 if 0 <= days <= 7:
                     a.append(["nu", f"{i['sym']} catalyst in {days} day{'' if days == 1 else 's'}: {i['catalyst']}"])
+        for i in self.S["ideas"]:
+            if i["status"] == "Live" and i["sym"] in self.px:
+                px, sg = self.px[i["sym"]], 1 if i["dir"] == "Long" else -1
+                if (px - i["stop"]) * sg <= 0:
+                    a.append(["no", f"{i['sym']} is through its stop ({i['stop']:,.2f}). The pitch said this proves it wrong: close it."])
+                elif (px - i["target"]) * sg >= 0:
+                    a.append(["nu", f"{i['sym']} reached its target ({i['target']:,.2f}). Take the gain or write a new pitch."])
         pend = sum(i["status"] == "Pitched" for i in self.S["ideas"])
         if pend:
             a.append(["nu", f"{pend} pitch{'es' if pend > 1 else ''} waiting for your decision"])
         return a
 
-    def snapshot(self):
+    def snapshot(self, fresh=True):
         with self._lock:
-            self.refresh()
+            if fresh:
+                self.refresh()
             if not self.px:
                 return {"ready": False, "error": self.error or "No prices yet.", "source": self.source.name}
             S, nv, R = self.S, self.nav(), self.S["recs"]
@@ -593,7 +652,7 @@ class PodFund:
                 e, status = self.expo(i), self.status(i)
                 hc, pl = (.5 if status == "reduced" else 1.0), self.pod_pnl(i)
                 pods.append({**{k: p[k] for k in ("id", "name", "pm", "style", "grossX", "netMax", "nameMax", "varMax")}, "linked": False,
-                             "cap": st["cap"], "pnl": pl, "day": pl - last_pods.get(i, 0.0), "real": st["real"], "fees": st["fees"],
+                             "cap": st["cap"], "pnl": pl, "day": pl - last_pods.get(i, 0.0), "real": st["real"], "fees": st["fees"], "carry": st.get("carry", 0.0), "beta": e["beta"],
                              "open": pl - st["real"] + st["fees"], "gross": e["gross"], "net": e["net"], "dd": self.pod_dd(i), "status": status,
                              "sharpe": self.pod_sharpe(i), "var99": self.hvar(self.pos_map(i))["v99"], "var_limit": p["varMax"] * st["cap"] * hc,
                              "gross_limit": p["grossX"] * st["cap"] * hc, "net_limit": p["netMax"] * st["cap"], "npos": len(S["pos"][i])})
@@ -601,7 +660,7 @@ class PodFund:
             if k:
                 pods.append({"id": "pm", "name": "Prediction markets", "pm": "Carson (CIO)", "linked": True, "cap": k["cap"], "pnl": k["pnl"],
                              "style": "The Kalshi paper book from the Terminal's Paper book tab, shown here as its own pod", "status": "ok",
-                             "day": 0.0, "real": 0.0, "fees": 0.0, "open": k["pnl"], "gross": 0.0, "net": 0.0, "dd": 0.0, "sharpe": 0.0,
+                             "day": 0.0, "real": 0.0, "fees": 0.0, "carry": 0.0, "beta": 0.0, "open": k["pnl"], "gross": 0.0, "net": 0.0, "dd": 0.0, "sharpe": 0.0,
                              "var99": 0.0, "var_limit": 0.0, "gross_limit": 0.0, "net_limit": 0.0, "npos": 0})
             m, e = self.pos_map(), self.expo()
             positions = []
@@ -634,7 +693,7 @@ class PodFund:
                      ["Every live position has a written pitch", orphans == 0, f"{orphans} positions without a pitch"],
                      ["Every order pre-cleared", True, "Enforced on the server"]]
             return {
-                "ready": True, "asof": self._stamp(), "source": self.source.name, "error": self.error, "price_age_s": int(self.clock() - self.last_ok),
+                "ready": True, "asof": self._stamp(), "market_open": self.market_open(), "source": self.source.name, "error": self.error, "price_age_s": int(self.clock() - self.last_ok),
                 "start": START, "nav": nv, "day_pnl": nv - prev_nav, "prev_nav": prev_nav, "mtd": nv - base, "stats": st, "expo": e,
                 "var": self.hvar(m), "fnames": FNAME, "firm_gross_x": FIRM_GROSS_X, "pods": pods,
                 "reserve": START - sum(S["st"][p["id"]]["cap"] for p in PODS), "positions": positions, "orders": S["orders"],
@@ -646,3 +705,36 @@ class PodFund:
                 "ideas": [self._idea_view(i) for i in S["ideas"]], "restricted": S["restricted"], "mnpi": S["mnpi"], "log": S["log"][:30],
                 "alerts": self._alerts(pods), "gates": gates, "fees": {"mgmt": mg, "inc": inc, "net": nv - START - mg - inc},
                 "symbols": [{"sym": s, "name": U[s][1]} for s in SYMS if s in self.px]}
+
+    def report(self, fresh=True):
+        """The end-of-day note a risk officer would hand the principal, as Markdown."""
+        s = self.snapshot(fresh)
+        if not s.get("ready"):
+            return "No prices, so no report."
+        R, nv = s["recs"], s["nav"]
+        beta_pnl = R[-1]["beta"] if R else 0.0
+        today = self._today()
+        fills = [f for f in self.S["fills"] if f["t"][:10] == today]
+        L = [f"# Kil Capital pod fund: {today}", "",
+             f"Paper money on real prices ({s['source']}). Written {s['asof']} New York time.", "",
+             "## Firm", "",
+             f"- NAV **${nv:,.0f}** ({nv / START - 1:+.2%} since start)",
+             f"- Day P&L **{_sd(s['day_pnl'])}** ({s['day_pnl'] / s['prev_nav']:+.2%}): {_sd(beta_pnl)} from market beta, {_sd(s['day_pnl'] - beta_pnl)} alpha",
+             f"- Gross {s['expo']['gross'] / nv:.0%} of NAV, net {s['expo']['net'] / nv:+.0%}, beta {s['expo']['beta'] / nv:.2f}",
+             f"- Value at risk (1 day, 99%): ${s['var']['v99']:,.0f} ({s['var']['v99'] / nv:.2%} of NAV)", "",
+             "## Needs a decision", ""]
+        L += [f"- {a[1]}" for a in s["alerts"]] or ["- Nothing is over a limit and no decisions are waiting."]
+        L += ["", "## Pods", "", "| Pod | Capital | P&L | Day | Gross | Net | Drawdown | Status |", "|---|---:|---:|---:|---:|---:|---:|---|"]
+        for p in s["pods"]:
+            if p["linked"]:
+                L.append(f"| {p['name']} (Kalshi paper book) | ${p['cap']:,.0f} | {_sd(p['pnl'])} | | | | | |")
+            else:
+                c = p["cap"] or 1.0
+                L.append(f"| {p['name']} | ${p['cap']:,.0f} | {_sd(p['pnl'])} | {_sd(p['day'])} | {p['gross'] / c:.0%} | {p['net'] / c:+.0%} | {p['dd']:.1%} | "
+                         + {"ok": "Trading", "reduced": "Limits halved", "locked": "Locked"}[p["status"]] + " |")
+        mov = sorted(s["positions"], key=lambda x: -abs(x["day_pnl"]))[:5]
+        L += ["", "## Biggest moves", ""] + ([f"- {m['sym']}: {m['day_move']:+.2%}, {_sd(m['day_pnl'])}" for m in mov] or ["- The book is flat."])
+        L += ["", "## Trades today", ""] + ([f"- {f['t'][11:]} {f['side']} {f['qty']:g} {f['sym']} at {f['px']:,.2f} ({POD[f['pod']]['name']}): {f['note'] or 'no reason given'}" for f in fills] or ["- None."])
+        worst = min(s["stress"], key=lambda x: x["firm"])
+        L += ["", "## Worst stress scenario", "", f"- {worst['n']} ({worst['d']}): {_sd(worst['firm'])}, {worst['firm'] / nv:+.1%} of NAV", ""]
+        return "\n".join(L)
