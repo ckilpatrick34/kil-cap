@@ -140,3 +140,27 @@ never place orders or read keys. Their state lives in the persisted data dir (th
 - **NFL 15+ mph Wind Unders — `SCANNER`** (`kil_capital/research/nfl_wind.py`, hourly): kickoff wind for every
   open-air game in the next 7 days (Open-Meteo, NWS fallback) with the Kalshi `KXNFLTOTAL` Under nearest the DK
   total: ask/bid, after-fee breakeven and top-of-book depth. State: `data/nfl_wind.json`.
+
+## Pod fund (`/pods`): a multi-pod paper fund on real prices
+
+Open **http://127.0.0.1:8000/pods** (or the "Pod fund" link in the Terminal). It runs Kil Capital the way a
+multi-manager fund is run, with $10M of **paper money** marked to real prices.
+
+**Paper only.** Like the rest of the Terminal it connects to no brokerage, holds no keys and sends no orders.
+Prices are read from Yahoo Finance (they may be delayed); fills are modelled as the last price plus a spread and a
+market-impact cost.
+
+- **Pods:** six trading pods (principal book, fundamental long/short, event, macro, quant, volatility), each with its
+  own capital and limits. The Kalshi paper book from the Paper book tab shows as a seventh, read-only pod.
+- **Pre-trade checks, on the server:** restricted list, pod status, single-name limit, pod gross and net, pod value at
+  risk, firm gross, liquidity, and limit-price sanity. A failed check blocks the order and is written to the
+  pre-clearance log and the hash-chained audit.
+- **Stops:** a pod 5% below its high-water mark has every limit halved; at 10% it is locked to risk-reducing orders
+  until the principal reinstates it.
+- **Risk:** historical value at risk from the last 250 real trading days, sector and factor exposure, six stress
+  scenarios, concentration and days-to-exit. Factor loadings and scenarios are hand-set estimates.
+- **Idea pipeline, performance (alpha vs beta), compliance (restricted list, inside-information log) and the gates
+  a record must pass before real money.**
+
+Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
+(page). State: `data/pods.json`. Tests: `tests/test_pods.py`.
