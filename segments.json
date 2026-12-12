@@ -1,0 +1,436 @@
+{
+ "nba|winner|5-10c|fav": {
+  "n": 7,
+  "win_rate": 0.571,
+  "roi": -0.2069,
+  "shrunk_roi": -0.0092,
+  "mult": 0.963
+ },
+ "nba|winner|10c+|dog": {
+  "n": 8,
+  "win_rate": 0.5,
+  "roi": 1.0396,
+  "shrunk_roi": 0.0526,
+  "mult": 1.211
+ },
+ "cfb|spread|3-5c|dog": {
+  "n": 74,
+  "win_rate": 0.338,
+  "roi": 0.2281,
+  "shrunk_roi": 0.0754,
+  "mult": 1.301
+ },
+ "cfb|spread|5-10c|dog": {
+  "n": 154,
+  "win_rate": 0.351,
+  "roi": 0.0971,
+  "shrunk_roi": 0.0492,
+  "mult": 1.197
+ },
+ "cfb|total|5-10c|dog": {
+  "n": 37,
+  "win_rate": 0.622,
+  "roi": 0.4071,
+  "shrunk_roi": 0.0805,
+  "mult": 1.322
+ },
+ "cfb|total|3-5c|dog": {
+  "n": 25,
+  "win_rate": 0.32,
+  "roi": -0.1482,
+  "shrunk_roi": -0.0212,
+  "mult": 0.915
+ },
+ "cfb|winner|5-10c|dog": {
+  "n": 13,
+  "win_rate": 0.154,
+  "roi": -0.4769,
+  "shrunk_roi": -0.038,
+  "mult": 0.0
+ },
+ "cfb|winner|3-5c|dog": {
+  "n": 13,
+  "win_rate": 0.462,
+  "roi": 0.9573,
+  "shrunk_roi": 0.0764,
+  "mult": 1.305
+ },
+ "cfb|spread|10c+|dog": {
+  "n": 29,
+  "win_rate": 0.31,
+  "roi": 0.0983,
+  "shrunk_roi": 0.0159,
+  "mult": 1.064
+ },
+ "cfb|total|3-5c|fav": {
+  "n": 3,
+  "win_rate": 0.667,
+  "roi": 0.0604,
+  "shrunk_roi": 0.0012,
+  "mult": 1.005
+ },
+ "cfb|total|5-10c|fav": {
+  "n": 5,
+  "win_rate": 0.8,
+  "roi": 0.4161,
+  "shrunk_roi": 0.0134,
+  "mult": 1.054
+ },
+ "cfb|total|10c+|dog": {
+  "n": 5,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0323,
+  "mult": 0.0
+ },
+ "cfb|winner|10c+|dog": {
+  "n": 2,
+  "win_rate": 1.0,
+  "roi": 1.9388,
+  "shrunk_roi": 0.0255,
+  "mult": 1.102
+ },
+ "cfb|spread|5-10c|fav": {
+  "n": 3,
+  "win_rate": 0.667,
+  "roi": 0.1845,
+  "shrunk_roi": 0.0036,
+  "mult": 1.014
+ },
+ "cfb|spread|10c+|fav": {
+  "n": 1,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0066,
+  "mult": 0.974
+ },
+ "cfb|winner|3-5c|fav": {
+  "n": 2,
+  "win_rate": 1.0,
+  "roi": 0.6749,
+  "shrunk_roi": 0.0089,
+  "mult": 1.036
+ },
+ "cfb|spread|3-5c|fav": {
+  "n": 5,
+  "win_rate": 0.4,
+  "roi": -0.3068,
+  "shrunk_roi": -0.0099,
+  "mult": 0.96
+ },
+ "cbb|winner|5-10c|dog": {
+  "n": 44,
+  "win_rate": 0.273,
+  "roi": -0.1208,
+  "shrunk_roi": -0.0274,
+  "mult": 0.89
+ },
+ "cbb|spread|5-10c|dog": {
+  "n": 119,
+  "win_rate": 0.294,
+  "roi": -0.1374,
+  "shrunk_roi": -0.0608,
+  "mult": 0.0
+ },
+ "cbb|total|5-10c|dog": {
+  "n": 45,
+  "win_rate": 0.133,
+  "roi": -0.6523,
+  "shrunk_roi": -0.1505,
+  "mult": 0.0
+ },
+ "cbb|spread|5-10c|fav": {
+  "n": 53,
+  "win_rate": 0.811,
+  "roi": 0.1993,
+  "shrunk_roi": 0.052,
+  "mult": 1.208
+ },
+ "cbb|spread|3-5c|fav": {
+  "n": 51,
+  "win_rate": 0.667,
+  "roi": -0.0134,
+  "shrunk_roi": -0.0034,
+  "mult": 0.986
+ },
+ "cbb|total|10c+|fav": {
+  "n": 18,
+  "win_rate": 0.667,
+  "roi": 0.0538,
+  "shrunk_roi": 0.0058,
+  "mult": 1.023
+ },
+ "cbb|total|10c+|dog": {
+  "n": 21,
+  "win_rate": 0.429,
+  "roi": 0.2038,
+  "shrunk_roi": 0.025,
+  "mult": 1.1
+ },
+ "cbb|winner|3-5c|dog": {
+  "n": 93,
+  "win_rate": 0.312,
+  "roi": -0.0934,
+  "shrunk_roi": -0.0357,
+  "mult": 0.0
+ },
+ "cbb|total|5-10c|fav": {
+  "n": 29,
+  "win_rate": 0.414,
+  "roi": -0.3636,
+  "shrunk_roi": -0.0589,
+  "mult": 0.0
+ },
+ "cbb|winner|3-5c|fav": {
+  "n": 13,
+  "win_rate": 0.538,
+  "roi": -0.1337,
+  "shrunk_roi": -0.0107,
+  "mult": 0.957
+ },
+ "cbb|total|3-5c|fav": {
+  "n": 9,
+  "win_rate": 0.889,
+  "roi": 0.3216,
+  "shrunk_roi": 0.0182,
+  "mult": 1.073
+ },
+ "cbb|winner|5-10c|fav": {
+  "n": 23,
+  "win_rate": 0.478,
+  "roi": -0.2523,
+  "shrunk_roi": -0.0335,
+  "mult": 0.0
+ },
+ "cbb|spread|10c+|fav": {
+  "n": 5,
+  "win_rate": 0.4,
+  "roi": -0.2693,
+  "shrunk_roi": -0.0087,
+  "mult": 0.965
+ },
+ "cbb|spread|3-5c|dog": {
+  "n": 181,
+  "win_rate": 0.326,
+  "roi": 0.0535,
+  "shrunk_roi": 0.0292,
+  "mult": 1.117
+ },
+ "cbb|winner|10c+|dog": {
+  "n": 28,
+  "win_rate": 0.214,
+  "roi": -0.4488,
+  "shrunk_roi": -0.0706,
+  "mult": 0.0
+ },
+ "cbb|winner|10c+|fav": {
+  "n": 6,
+  "win_rate": 0.167,
+  "roi": -0.7497,
+  "shrunk_roi": -0.0288,
+  "mult": 0.885
+ },
+ "nhl|spread|5-10c|fav": {
+  "n": 15,
+  "win_rate": 0.533,
+  "roi": -0.2984,
+  "shrunk_roi": -0.0271,
+  "mult": 0.891
+ },
+ "nhl|spread|5-10c|dog": {
+  "n": 6,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0385,
+  "mult": 0.0
+ },
+ "nhl|total|5-10c|fav": {
+  "n": 12,
+  "win_rate": 0.583,
+  "roi": -0.135,
+  "shrunk_roi": -0.01,
+  "mult": 0.96
+ },
+ "nhl|winner|10c+|fav": {
+  "n": 5,
+  "win_rate": 0.2,
+  "roi": -0.6135,
+  "shrunk_roi": -0.0198,
+  "mult": 0.921
+ },
+ "nhl|winner|10c+|dog": {
+  "n": 3,
+  "win_rate": 0.333,
+  "roi": -0.3432,
+  "shrunk_roi": -0.0067,
+  "mult": 0.973
+ },
+ "nhl|spread|10c+|fav": {
+  "n": 2,
+  "win_rate": 1.0,
+  "roi": 0.2833,
+  "shrunk_roi": 0.0037,
+  "mult": 1.015
+ },
+ "nhl|spread|10c+|dog": {
+  "n": 2,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0132,
+  "mult": 0.947
+ },
+ "nhl|total|5-10c|dog": {
+  "n": 5,
+  "win_rate": 0.2,
+  "roi": -0.2687,
+  "shrunk_roi": -0.0087,
+  "mult": 0.965
+ },
+ "nhl|total|10c+|dog": {
+  "n": 4,
+  "win_rate": 0.25,
+  "roi": 0.0314,
+  "shrunk_roi": 0.0008,
+  "mult": 1.003
+ },
+ "nhl|total|10c+|fav": {
+  "n": 3,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0196,
+  "mult": 0.922
+ },
+ "nhl|winner|5-10c|dog": {
+  "n": 3,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0196,
+  "mult": 0.922
+ },
+ "nhl|winner|5-10c|fav": {
+  "n": 18,
+  "win_rate": 0.722,
+  "roi": 0.1206,
+  "shrunk_roi": 0.0129,
+  "mult": 1.052
+ },
+ "nhl|winner|3-5c|fav": {
+  "n": 13,
+  "win_rate": 0.692,
+  "roi": 0.097,
+  "shrunk_roi": 0.0077,
+  "mult": 1.031
+ },
+ "nfl|spread|5-10c|dog": {
+  "n": 19,
+  "win_rate": 0.474,
+  "roi": 0.5902,
+  "shrunk_roi": 0.0663,
+  "mult": 1.265
+ },
+ "nfl|spread|5-10c|fav": {
+  "n": 11,
+  "win_rate": 0.818,
+  "roi": 0.224,
+  "shrunk_roi": 0.0153,
+  "mult": 1.061
+ },
+ "nfl|winner|5-10c|dog": {
+  "n": 2,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0132,
+  "mult": 0.947
+ },
+ "nfl|spread|10c+|dog": {
+  "n": 2,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0132,
+  "mult": 0.947
+ },
+ "nfl|total|5-10c|dog": {
+  "n": 17,
+  "win_rate": 0.412,
+  "roi": 0.0646,
+  "shrunk_roi": 0.0066,
+  "mult": 1.026
+ },
+ "nfl|total|10c+|dog": {
+  "n": 4,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.026,
+  "mult": 0.896
+ },
+ "nfl|total|5-10c|fav": {
+  "n": 3,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0196,
+  "mult": 0.922
+ },
+ "nba|winner|3-5c|fav": {
+  "n": 2,
+  "win_rate": 0.5,
+  "roi": -0.238,
+  "shrunk_roi": -0.0031,
+  "mult": 0.987
+ },
+ "nba|winner|10c+|fav": {
+  "n": 2,
+  "win_rate": 1.0,
+  "roi": 0.2626,
+  "shrunk_roi": 0.0035,
+  "mult": 1.014
+ },
+ "nba|spread|5-10c|fav": {
+  "n": 7,
+  "win_rate": 0.571,
+  "roi": -0.1312,
+  "shrunk_roi": -0.0059,
+  "mult": 0.977
+ },
+ "nba|winner|3-5c|dog": {
+  "n": 7,
+  "win_rate": 0.286,
+  "roi": 0.078,
+  "shrunk_roi": 0.0035,
+  "mult": 1.014
+ },
+ "cbb|total|3-5c|dog": {
+  "n": 62,
+  "win_rate": 0.081,
+  "roi": -0.7596,
+  "shrunk_roi": -0.2222,
+  "mult": 0.0
+ },
+ "cbb|spread|10c+|dog": {
+  "n": 36,
+  "win_rate": 0.444,
+  "roi": 0.1608,
+  "shrunk_roi": 0.0311,
+  "mult": 1.125
+ },
+ "nba|total|5-10c|dog": {
+  "n": 1,
+  "win_rate": 1.0,
+  "roi": 1.1398,
+  "shrunk_roi": 0.0075,
+  "mult": 1.03
+ },
+ "nfl|winner|3-5c|dog": {
+  "n": 1,
+  "win_rate": 1.0,
+  "roi": 0.9705,
+  "shrunk_roi": 0.0064,
+  "mult": 1.026
+ },
+ "nba|winner|5-10c|dog": {
+  "n": 1,
+  "win_rate": 0.0,
+  "roi": -1.0,
+  "shrunk_roi": -0.0066,
+  "mult": 0.974
+ }
+}

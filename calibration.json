@@ -1,0 +1,184 @@
+{
+ "ts": 1797069720.7853944,
+ "n": 602,
+ "w": 0.1,
+ "promoted": false,
+ "challenger": 0.1,
+ "champion_logloss": 0.5943,
+ "challenger_logloss": 0.5943,
+ "holdout_n": 181,
+ "reason": "new weight did not beat the current one on the newest picks",
+ "history": [
+  {
+   "ts": 1795773760.130745,
+   "n": 0,
+   "w": 0.5,
+   "promoted": false,
+   "reason": "0 graded picks with market data, need 60"
+  },
+  {
+   "ts": 1795860099.4033167,
+   "n": 457,
+   "w": 0.1,
+   "promoted": true,
+   "challenger": 0.1,
+   "champion_logloss": 0.6578,
+   "challenger_logloss": 0.6523,
+   "holdout_n": 138
+  },
+  {
+   "ts": 1795946437.5995111,
+   "n": 555,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.6269,
+   "challenger_logloss": 0.6269,
+   "holdout_n": 167,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796032938.8082404,
+   "n": 560,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.6198,
+   "challenger_logloss": 0.6198,
+   "holdout_n": 168,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796119228.3337471,
+   "n": 567,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.6141,
+   "challenger_logloss": 0.6141,
+   "holdout_n": 171,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796205734.3580508,
+   "n": 597,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5944,
+   "challenger_logloss": 0.5944,
+   "holdout_n": 180,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796292270.2192392,
+   "n": 599,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5981,
+   "challenger_logloss": 0.5981,
+   "holdout_n": 180,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796378524.9246614,
+   "n": 600,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.6037,
+   "challenger_logloss": 0.6037,
+   "holdout_n": 180,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796464983.5141342,
+   "n": 600,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.6037,
+   "challenger_logloss": 0.6037,
+   "holdout_n": 180,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796553269.8830628,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796637709.9683049,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796724055.2601707,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796810501.488709,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796896826.749251,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1796983348.0137274,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  },
+  {
+   "ts": 1797069720.7853944,
+   "n": 602,
+   "w": 0.1,
+   "promoted": false,
+   "challenger": 0.1,
+   "champion_logloss": 0.5943,
+   "challenger_logloss": 0.5943,
+   "holdout_n": 181,
+   "reason": "new weight did not beat the current one on the newest picks"
+  }
+ ]
+}
