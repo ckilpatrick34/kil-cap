@@ -1,6 +1,6 @@
 # Kil Capital pod fund: 2026-12-17
 
-Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-17 16:27 New York time.
+Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-17 18:07 New York time.
 
 ## Firm
 
@@ -35,4 +35,4 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-17 
 
 ## Worst stress scenario
 
-- Rates spike (Long bonds −10%, equities −6%, dollar up): −$56,283, -0.6% of NAV
+- Rates spike (Long bonds −10%, equities −6%, dollar up): −$56,281, -0.6% of NAV
