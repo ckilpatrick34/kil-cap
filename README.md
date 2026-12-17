@@ -199,3 +199,25 @@ See `docs/PATH_TO_A_REAL_FUND.md` for the sourced checklist from paper fund to a
 
 Code: `kil_capital/pods/engine.py` (book, checks, risk), `kil_capital/pods/routes.py` (HTTP), `kil_capital/web/pods.html`
 (page). State: `data/pods.json`. Tests: `tests/test_pods.py`.
+
+## 15-minute commodity and FX paper runner (`kil_capital/gauss15m`)
+
+A forward paper test of a live-volatility taker on Kalshi's 15-minute up/down markets (gold, silver, oil, copper,
+platinum, palladium and six currency pairs). It places no orders and holds no account.
+
+- **Settlement:** every one of these markets settles on Pyth: YES if the Pyth 1-minute close at the end of the window
+  is at or above the Pyth price at the start. One strike per window.
+- **Rule:** enter 5 to 14.5 minutes before the close, only when the ask is 45 to 80 cents, the spread is 3 cents or
+  less, and the model's probability beats the ask plus Kalshi's taker fee by at least 3 cents. One entry per window.
+- **Guards:** no entry in the first 90 seconds, on a price older than 2 seconds, for 90 seconds after the process was
+  paused for more than 30, on weekends, in the daily 5-6pm New York break, or inside a listed release window.
+- **Size:** quarter-Kelly on a calibrated edge (calibration starts at 0.5), capped at 20% of bankroll, $3 and 5 contracts.
+
+```bash
+python -m kil_capital.gauss15m.paper --check            # prove both feeds answer
+python -m kil_capital.gauss15m.paper --db data/gauss15m.sqlite
+python -m kil_capital.gauss15m.grade --db data/gauss15m.sqlite
+```
+
+Pyth's price endpoint needs access that the build session did not have: set `PYTH_URL` and, if required, `PYTH_TOKEN`,
+and run `--check` first. The Pyth response parsing has not been checked against a live reply.
