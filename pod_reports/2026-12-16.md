@@ -1,6 +1,6 @@
 # Kil Capital pod fund: 2026-12-16
 
-Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-16 20:07 New York time.
+Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-16 20:49 New York time.
 
 ## Firm
 
