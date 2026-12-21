@@ -1,13 +1,13 @@
-# Kil Capital pod fund: 2026-12-18
+# Kil Capital pod fund: 2026-12-21
 
-Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-18 19:41 New York time.
+Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-21 17:25 New York time.
 
 ## Firm
 
-- NAV **$9,993,548** (-0.06% since start)
-- Day P&L **+$797** (+0.01%): −$182 from market beta, +$979 alpha
+- NAV **$9,979,739** (-0.20% since start)
+- Day P&L **−$13,808** (-0.14%): −$90 from market beta, −$13,719 alpha
 - Gross 9% of NAV, net +9%, beta -0.00
-- Value at risk (1 day, 99%): $8,101 (0.08% of NAV)
+- Value at risk (1 day, 99%): $9,286 (0.09% of NAV)
 
 ## Needs a decision
 
@@ -20,14 +20,14 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-18 
 | Principal book | $2,000,000 | +$0 | +$0 | 0% | +0% | 0.0% | Trading |
 | Fundamental long/short | $2,000,000 | +$0 | +$0 | 0% | +0% | 0.0% | Trading |
 | Event & special situations | $1,200,000 | +$0 | +$0 | 0% | +0% | 0.0% | Trading |
-| Global macro | $1,500,000 | −$6,452 | +$797 | 60% | +60% | -0.5% | Trading |
+| Global macro | $1,500,000 | −$20,261 | −$13,808 | 59% | +59% | -1.4% | Trading |
 | Quant & stat arb | $1,500,000 | +$0 | +$0 | 0% | +0% | 0.0% | Trading |
 | Volatility | $600,000 | +$0 | +$0 | 0% | +0% | 0.0% | Trading |
 
 ## Biggest moves
 
-- UUP: +0.48%, +$2,153
-- TLT: -0.29%, −$1,290
+- UUP: -2.62%, −$11,879
+- TLT: -0.45%, −$1,976
 
 ## Trades today
 
@@ -35,4 +35,4 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-18 
 
 ## Worst stress scenario
 
-- Rates spike (Long bonds −10%, equities −6%, dollar up): −$56,042, -0.6% of NAV
+- Rates spike (Long bonds −10%, equities −6%, dollar up): −$56,073, -0.6% of NAV
