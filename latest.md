@@ -1,13 +1,13 @@
 # Kil Capital pod fund: 2026-12-21
 
-Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-21 18:47 New York time.
+Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-21 20:54 New York time.
 
 ## Firm
 
 - NAV **$9,979,739** (-0.20% since start)
 - Day P&L **−$13,808** (-0.14%): −$90 from market beta, −$13,719 alpha
 - Gross 9% of NAV, net +9%, beta -0.00
-- Value at risk (1 day, 99%): $9,286 (0.09% of NAV)
+- Value at risk (1 day, 99%): $8,013 (0.08% of NAV)
 
 ## Needs a decision
 
@@ -35,4 +35,4 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-21 
 
 ## Worst stress scenario
 
-- Rates spike (Long bonds −10%, equities −6%, dollar up): −$56,073, -0.6% of NAV
+- Rates spike (Long bonds −10%, equities −6%, dollar up): −$56,246, -0.6% of NAV
