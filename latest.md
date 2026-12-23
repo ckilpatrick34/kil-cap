@@ -1,6 +1,6 @@
 # Kil Capital pod fund: 2026-12-22
 
-Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-22 18:58 New York time.
+Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-22 20:29 New York time.
 
 ## Firm
 
@@ -36,4 +36,4 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-22 
 
 ## Worst stress scenario
 
-- Melt-up (Market +10%, momentum +5%, crypto +20%): −$31,016, -0.3% of NAV
+- Melt-up (Market +10%, momentum +5%, crypto +20%): −$30,924, -0.3% of NAV
