@@ -1,6 +1,6 @@
 # Kil Capital pod fund: 2026-12-23
 
-Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-23 18:52 New York time.
+Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-23 20:34 New York time.
 
 ## Firm
 
@@ -26,8 +26,8 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-23 
 
 ## Biggest moves
 
-- UUP: +0.19%, +$817
-- USO: -0.35%, −$791
+- USO: -3.60%, −$8,454
+- UUP: +0.22%, +$965
 
 ## Trades today
 
@@ -35,4 +35,4 @@ Paper money on real prices (Yahoo Finance (may be delayed)). Written 2026-12-23 
 
 ## Worst stress scenario
 
-- Melt-up (Market +10%, momentum +5%, crypto +20%): −$29,973, -0.3% of NAV
+- Melt-up (Market +10%, momentum +5%, crypto +20%): −$30,066, -0.3% of NAV
